@@ -56,6 +56,19 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/auth/register', async (req: Request, res: Response) => {
+  try {
+    const { name, email, password, role, codeforcesHandle } = req.body;
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ error: 'Name, email, password, and role are required.' });
+    }
+    const result = await authService.register({ name, email, password, role, codeforcesHandle });
+    res.json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Registration failed.' });
+  }
+});
+
 app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.user) {

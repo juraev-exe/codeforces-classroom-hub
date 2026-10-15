@@ -271,6 +271,24 @@ export function Sidebar() {
               </a>
             )}
           </div>
+          
+          <div className="flex gap-2 mt-2">
+            <button 
+              onClick={() => window.location.href = '/login'}
+              className="flex-1 py-1.5 text-[10px] font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition"
+            >
+              Sign In
+            </button>
+            <button 
+              onClick={() => {
+                localStorage.removeItem('token');
+                window.location.href = '/login';
+              }}
+              className="flex-1 py-1.5 text-[10px] font-bold text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition"
+            >
+              Log Out
+            </button>
+          </div>
         </div>
       </div>
     </div>

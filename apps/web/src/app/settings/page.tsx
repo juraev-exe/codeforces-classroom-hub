@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getAuthHeaders } from '@/lib/api';
+import { useTheme } from '@/components/ThemeProvider';
 import type { AppSettings, BrandTheme, LeaderboardMetric, DensityMode, PotdTarget } from '@cf-hub/types';
 
 interface StorageHealth {
@@ -124,6 +125,7 @@ const BRAND_THEMES: {
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
+  const { theme, setTheme, mode, setMode } = useTheme();
   const [settings, setSettings] = useState<AppSettings>({
     teacherName: 'Abubakr Juraev',
     teacherHandle: 'AbubakrJ',
@@ -657,6 +659,68 @@ SUPABASE_SERVICE_ROLE_KEY=
                       </button>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* UI Theme Selection (Glass vs Minimal) */}
+              <div className="space-y-2 pt-2">
+                <label className="text-xs font-semibold text-zinc-300 block">Application UI Theme</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('glass')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      theme === 'glass'
+                        ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-xs font-bold block">Apple Glass</span>
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">Frosted blur, vibrant gradients, and depth.</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('minimal')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      theme === 'minimal'
+                        ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-xs font-bold block">Realistic Minimal</span>
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">Flat colors, high contrast dashboard look.</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Color Mode Selection (Dark vs Light) */}
+              <div className="space-y-2 pt-2">
+                <label className="text-xs font-semibold text-zinc-300 block">Color Mode</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                  <button
+                    type="button"
+                    onClick={() => setMode('dark')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      mode === 'dark'
+                        ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-xs font-bold block">Dark Mode</span>
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">Deep backgrounds for late-night coding.</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('light')}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      mode === 'light'
+                        ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-xs font-bold block">Light Mode</span>
+                    <span className="text-[10px] text-zinc-500 block mt-0.5">Bright, crisp, and clean for daytime work.</span>
+                  </button>
                 </div>
               </div>
             </div>

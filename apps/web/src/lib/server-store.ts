@@ -388,9 +388,9 @@ export const serverStore = {
               class_name: s.className,
               group: s.group,
               active: s.active,
-              stats: s.stats,
-              submissions: s.submissions || [],
-              contest_participations: s.contestParticipations || [],
+              stats: (s.stats as any),
+              submissions: (s.submissions || []) as any,
+              contest_participations: (s.contestParticipations || []) as any,
               created_at: s.createdAt,
               updated_at: s.updatedAt,
             }, { onConflict: 'codeforces_handle' });
@@ -878,9 +878,9 @@ export const serverStore = {
         await supabase
           .from('students')
           .update({
-            stats: student.stats,
-            submissions: student.submissions,
-            contest_participations: student.contestParticipations,
+            stats: (student.stats as any),
+            submissions: (student.submissions as any),
+            contest_participations: (student.contestParticipations as any),
             updated_at: new Date().toISOString(),
           })
           .eq('codeforces_handle', student.codeforcesHandle);

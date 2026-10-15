@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { Database } from '../types/supabase';
 
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -10,7 +11,11 @@ const supabaseAnonKey =
   process.env.SUPABASE_ANON_KEY ||
   'sb_publishable_L_J8NwZBnLqp5xr7RcJumw_tJQIhDnm';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NODE_ENV === 'development') {
+  console.info('[Supabase] Using default configured project dplomuzilxqhhjeyjxix');
+}
+
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: false,
     autoRefreshToken: false,
