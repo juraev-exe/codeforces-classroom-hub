@@ -1,0 +1,2251 @@
+[
+  {
+    "id": "ACMP-110",
+    "title": "ACMP Task #110",
+    "code": "110",
+    "contestId": null,
+    "index": "",
+    "category": "ACMP",
+    "platform": "ACMP",
+    "url": "https://acmp.ru/index.asp?main=task&id_task=110",
+    "rating": 900,
+    "tags": [
+      "school"
+    ],
+    "relativePath": "Competitive-Programming/ACMP/110.cpp",
+    "lineCount": 12,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int n = 0;\r\n    cout << \"ACMP 110 placeholder\" << '\\n';\r\n    cout << \"Enter an integer: \";\r\n    cin >> n;\r\n    cout << \"You entered: \" << n << '\\n';\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-151A",
+    "title": "Problem 151A",
+    "code": "151A",
+    "contestId": 151,
+    "index": "A",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/151/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/151A.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 151A - Soft Drinking | Greedy, min of resources\r\n#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int n, k, l, c, d, p, nl, np;\r\n    cin >> n >> k >> l >> c >> d >> p >> nl >> np;\r\n    int toastsFromDrink = (k * l) / nl;\r\n    int toastsFromLimes = c * d;\r\n    int toastsFromSalt = p / np;\r\n    int totalToasts = min(toastsFromDrink, min(toastsFromLimes, toastsFromSalt));\r\n    int toastsPerFriend = totalToasts / n;\r\n    cout << toastsPerFriend << endl;\r\n    return 0;    \r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-1760A",
+    "title": "Problem 1760A",
+    "code": "1760A",
+    "contestId": 1760,
+    "index": "A",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1760/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/1760A.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1760A - Medium Number | Sort three, pick middle\r\n#include <iostream>\r\n#include <algorithm>\r\nusing namespace std;\r\nint main() {\r\n    int n; cin >> n;\r\n    for (int i = 0; i < n; ++i) {\r\n        int a1, a2, a3; cin >> a1 >> a2 >> a3;\r\n        int arr[3] = {a1, a2, a3};\r\n        sort(arr, arr+3);\r\n        cout << arr[1] << \"\\n\";\r\n    }\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-266B",
+    "title": "Problem 266B",
+    "code": "266B",
+    "contestId": 266,
+    "index": "B",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/266/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/266B.cpp",
+    "lineCount": 23,
+    "codeContent": "// Codeforces 266B - Queue at the School | Simulation, swaps\r\n#include <iostream>\r\n#include <algorithm>\r\nusing namespace std;\r\nint main() {\r\n    int n, t;\r\n    cin >> n >> t;\r\n\r\n    string s;\r\n    cin >> s;\r\n    while (t--){\r\n            for (int i = 0; i + 1 < s.size(); ++i) {\r\n                if (s[i] == 'B' && s[i+1] == 'G') {\r\n                    swap(s[i], s[i+1]);\r\n                    i++;\r\n                } \r\n            }\r\n    }\r\n    cout << s << \"\\n\";\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-451A",
+    "title": "Problem 451A",
+    "code": "451A",
+    "contestId": 451,
+    "index": "A",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/451/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/451A.cpp",
+    "lineCount": 10,
+    "codeContent": "// Codeforces 451A - Game With Sticks | Game theory, min dimension parity\r\n#include <iostream>\r\nusing namespace std;\r\nint main(){\r\n  int x1, x2; cin >> x1 >> x2;\r\n  if (min(x1, x2) % 2 == 0) cout << \"Malvika\" << '\\n';\r\n  else cout << \"Akshat\" << '\\n';\r\n  return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-466A",
+    "title": "Problem 466A",
+    "code": "466A",
+    "contestId": 466,
+    "index": "A",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/466/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/466A.cpp",
+    "lineCount": 10,
+    "codeContent": "// Codeforces 466A - Concert | Greedy, track min and max\r\n#include <iostream>\r\nusing namespace std;\r\nint main(){\r\n  int n; cin >> n; int x; int amazing = 0;\r\n  long long maxS = -1, minS = 1e18; // simple placeholder\r\n  for(int i=0;i<n;i++){ cin >> x; if(x>maxS) {maxS=x; amazing++;} else if(x<minS){minS=x; amazing++;} }\r\n  cout << amazing << endl; return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-A Совершенный корень",
+    "title": "A Совершенный корень",
+    "code": "A Совершенный корень",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/A_Совершенный корень.cpp",
+    "lineCount": 24,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        cin >> n;  \r\n\r\n        for (int i = 1; i <= n; i++) {\r\n            cout << i << \" \";\r\n        }\r\n\r\n        cout << '\\n'; \r\n    }\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-Bassketball",
+    "title": "Bassketball",
+    "code": "Bassketball",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Bassketball.cpp",
+    "lineCount": 28,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int a1, a2, a3, a4;\r\n    int b1, b2, b3, b4;\r\n\r\n    if (!(cin >> a1 >> a2 >> a3 >> a4 >> b1 >> b2 >> b3 >> b4)) {\r\n        return 0;\r\n    }\r\n\r\n    int scoreA = a1 + a2 + a3 + a4;\r\n    int scoreB = b1 + b2 + b3 + b4;\r\n\r\n    if (scoreA > scoreB) {\r\n        cout << 1 << '\\n';\r\n    } else if (scoreA < scoreB) {\r\n        cout << 2 << '\\n';\r\n    } else {\r\n        cout << \"DRAW\\n\";\r\n    }\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-Beautiful Year",
+    "title": "Beautiful Year",
+    "code": "Beautiful Year",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beautiful_Year.cpp",
+    "lineCount": 24,
+    "codeContent": "#include <iostream>\r\n#include <string>\r\n#include <array>\r\nusing namespace std;\r\n\r\nint main() {\r\n\tios::sync_with_stdio(false);\r\n\tcin.tie(nullptr);\r\n\r\n\tint y; if (!(cin >> y)) return 0;\r\n\tfor (int x = y + 1; ; ++x) {\r\n\t\tstring s = to_string(x);\r\n\t\tarray<int, 10> cnt{};\r\n\t\tbool ok = true;\r\n\t\tfor (char c : s) {\r\n\t\t\tint d = c - '0';\r\n\t\t\tif (cnt[d]++) { ok = false; break; }\r\n\t\t}\r\n\t\tif (ok) { cout << x << '\\n'; break; }\r\n\t}\r\n\treturn 0;\r\n}\r\n\r\n"
+  },
+  {
+    "id": "Codeforces-1030A",
+    "title": "In Search of an Easy Problem",
+    "code": "1030A",
+    "contestId": 1030,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1030/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1030A-in-search-of-an-easy-problem.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 1030A - In Search of an Easy Problem (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  bool hard = false;\n  while (n--) {\n    int x;\n    cin >> x;\n    hard |= x;\n  }\n  cout << (hard ? \"HARD\" : \"EASY\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-110A",
+    "title": "Nearly Lucky Number",
+    "code": "110A",
+    "contestId": 110,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/110/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/110A-nearly-lucky-number.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 110A - Nearly Lucky Number (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  int c = 0;\n  for (char x : s)\n    if (x == '4' || x == '7') c++;\n  cout << (c == 4 || c == 7 ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-112A",
+    "title": "Petya and Strings",
+    "code": "112A",
+    "contestId": 112,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/112/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/112A-petya-and-strings.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 112A - Petya and Strings (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string a, b;\n  cin >> a >> b;\n  for (char& c : a) c = tolower(c);\n  for (char& c : b) c = tolower(c);\n  cout << (a < b ? -1 : a > b ? 1 : 0) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1154A",
+    "title": "Restoring Three Numbers",
+    "code": "1154A",
+    "contestId": 1154,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1154/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1154A-restoring-three-numbers.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 1154A - Restoring Three Numbers (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int a[4];\n  for (int& x : a) cin >> x;\n  sort(a, a + 4);\n  for (int i = 0; i < 3; i++) cout << a[3] - a[i] << ' ';\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-116A",
+    "title": "Tram",
+    "code": "116A",
+    "contestId": 116,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/116/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/116A-tram.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 116A - Tram (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, cur = 0, ans = 0;\n  cin >> n;\n  while (n--) {\n    int a, b;\n    cin >> a >> b;\n    cur += b - a;\n    ans = max(ans, cur);\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-118A",
+    "title": "String Task",
+    "code": "118A",
+    "contestId": 118,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/118/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/118A-string-task.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 118A - String Task (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  for (char c : s) {\n    c = tolower(c);\n    if (string(\"aoyeui\").find(c) == string::npos) cout << '.' << c;\n  }\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-122A",
+    "title": "Lucky Division",
+    "code": "122A",
+    "contestId": 122,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/122/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/122A-lucky-division.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 122A - Lucky Division (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  bool ok = false;\n  for (int x : {4, 7, 44, 47, 74, 77, 444, 447, 474, 477, 744, 747, 774, 777})\n    if (n % x == 0) ok = true;\n  cout << (ok ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-131A",
+    "title": "cAPS lOCK",
+    "code": "131A",
+    "contestId": 131,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/131/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/131A-caps-lock.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 131A - cAPS lOCK (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  bool ok = true;\n  for (int i = 1; i < (int)s.size(); i++)\n    if (!isupper(s[i])) ok = false;\n  if (ok) {\n    for (char& c : s) c = islower(c) ? toupper(c) : tolower(c);\n  }\n  cout << s << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1328A",
+    "title": "Divisibility Problem",
+    "code": "1328A",
+    "contestId": 1328,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1328/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1328A-divisibility-problem.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1328A - Divisibility Problem (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b;\n    cin >> a >> b;\n    cout << (b - a % b) % b << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1335A",
+    "title": "Candies and Two Sisters",
+    "code": "1335A",
+    "contestId": 1335,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1335/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1335A-candies-and-two-sisters.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1335A - Candies and Two Sisters (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    long long n;\n    cin >> n;\n    cout << (n - 1) / 2 << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-133A",
+    "title": "HQ9+",
+    "code": "133A",
+    "contestId": 133,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/133/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/133A-hq9.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 133A - HQ9+ (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  cout << (s.find_first_of(\"HQ9\") != string::npos ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1352A",
+    "title": "Sum of Round Numbers",
+    "code": "1352A",
+    "contestId": 1352,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1352/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1352A-sum-of-round-numbers.cpp",
+    "lineCount": 24,
+    "codeContent": "// Codeforces 1352A - Sum of Round Numbers (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    vector<int> a;\n    int p = 1;\n    while (n) {\n      if (n % 10) a.push_back((n % 10) * p);\n      n /= 10;\n      p *= 10;\n    }\n    cout << a.size() << '\\n';\n    for (int x : a) cout << x << ' ';\n    cout << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-136A",
+    "title": "Presents",
+    "code": "136A",
+    "contestId": 136,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/136/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/136A-presents.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 136A - Presents (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> p(n + 1);\n  for (int i = 1, x; i <= n; i++) {\n    cin >> x;\n    p[x] = i;\n  }\n  for (int i = 1; i <= n; i++) cout << p[i] << ' ';\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1399A",
+    "title": "Remove Smallest",
+    "code": "1399A",
+    "contestId": 1399,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1399/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1399A-remove-smallest.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 1399A - Remove Smallest (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    vector<int> a(n);\n    for (int& x : a) cin >> x;\n    sort(a.begin(), a.end());\n    bool ok = true;\n    for (int i = 1; i < n; i++)\n      if (a[i] - a[i - 1] > 1) ok = false;\n    cout << (ok ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1409A",
+    "title": "Yet Another Two Integers Problem",
+    "code": "1409A",
+    "contestId": 1409,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1409/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1409A-yet-another-two-integers-problem.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1409A - Yet Another Two Integers Problem (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    long long a, b;\n    cin >> a >> b;\n    cout << (abs(a - b) + 9) / 10 << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-141A",
+    "title": "Amusing Joke",
+    "code": "141A",
+    "contestId": 141,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/141/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/141A-amusing-joke.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 141A - Amusing Joke (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string a, b, c;\n  cin >> a >> b >> c;\n  a += b;\n  sort(a.begin(), a.end());\n  sort(c.begin(), c.end());\n  cout << (a == c ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-144A",
+    "title": "Arrival of the General",
+    "code": "144A",
+    "contestId": 144,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/144/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/144A-arrival-of-the-general.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 144A - Arrival of the General (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  for (int& x : a) cin >> x;\n  int mx = max_element(a.begin(), a.end()) - a.begin();\n  int mn = min_element(a.rbegin(), a.rend()) - a.rbegin();\n  cout << mx + (n - 1 - mn) - (mx > n - 1 - mn) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1475A",
+    "title": "Odd Divisor",
+    "code": "1475A",
+    "contestId": 1475,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1475/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1475A-odd-divisor.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 1475A - Odd Divisor (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    long long n;\n    cin >> n;\n    while (n % 2 == 0) n /= 2;\n    cout << (n > 1 ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-148A",
+    "title": "Insomnia cure",
+    "code": "148A",
+    "contestId": 148,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/148/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/148A-insomnia-cure.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 148A - Insomnia cure (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int k, l, m, n, d;\n  cin >> k >> l >> m >> n >> d;\n  int ans = 0;\n  for (int i = 1; i <= d; i++)\n    if (i % k == 0 || i % l == 0 || i % m == 0 || i % n == 0) ans++;\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1512A",
+    "title": "Spy Detected!",
+    "code": "1512A",
+    "contestId": 1512,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1512/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1512A-spy-detected.cpp",
+    "lineCount": 24,
+    "codeContent": "// Codeforces 1512A - Spy Detected! (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    vector<int> a(n);\n    for (int& x : a) cin >> x;\n    for (int i = 0; i < n; i++) {\n      int cnt = 0;\n      for (int j = 0; j < n; j++) cnt += (a[i] == a[j]);\n      if (cnt == 1) {\n        cout << i + 1 << '\\n';\n        break;\n      }\n    }\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-151A",
+    "title": "Soft Drinking",
+    "code": "151A",
+    "contestId": 151,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/151/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/151A-soft-drinking.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 151A - Soft Drinking (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long n, k, l, c, d, p, nl, np;\n  cin >> n >> k >> l >> c >> d >> p >> nl >> np;\n  cout << min({k * l / nl, c * d, p / np}) / n << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-155A",
+    "title": "I_love_%username%",
+    "code": "155A",
+    "contestId": 155,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/155/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/155A-i-love-username.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 155A - I_love_%username% (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  int x;\n  cin >> x;\n  int lo = x, hi = x, ans = 0;\n  for (int i = 1; i < n; i++) {\n    cin >> x;\n    if (x < lo) lo = x, ans++;\n    if (x > hi) hi = x, ans++;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-158A",
+    "title": "Next Round",
+    "code": "158A",
+    "contestId": 158,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/158/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/158A-next-round.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 158A - Next Round (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, k;\n  cin >> n >> k;\n  vector<int> a(n);\n  for (int& x : a) cin >> x;\n  int ans = 0;\n  for (int x : a)\n    if (x > 0 && x >= a[k - 1]) ++ans;\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-158B",
+    "title": "Taxi",
+    "code": "158B",
+    "contestId": 158,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/158/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/158B-taxi.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 158B - Taxi (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  int c[5] = {};\n  for (int i = 0, x; i < n; i++) {\n    cin >> x;\n    c[x]++;\n  }\n  int ans = c[4] + c[3];\n  c[1] = max(0, c[1] - c[3]);\n  ans += c[2] / 2;\n  c[2] %= 2;\n  ans += (c[2] * 2 + c[1] + 3) / 4;\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-160A",
+    "title": "Twins",
+    "code": "160A",
+    "contestId": 160,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/160/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/160A-twins.cpp",
+    "lineCount": 20,
+    "codeContent": "// Codeforces 160A - Twins (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  int sum = 0;\n  for (int& x : a) {\n    cin >> x;\n    sum += x;\n  }\n  sort(a.rbegin(), a.rend());\n  int cur = 0, k = 0;\n  while (cur <= sum - cur) cur += a[k++];\n  cout << k << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1669A",
+    "title": "Division?",
+    "code": "1669A",
+    "contestId": 1669,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1669/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1669A-division.cpp",
+    "lineCount": 24,
+    "codeContent": "// Codeforces 1669A - Division? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int r;\n    cin >> r;\n    cout << \"Division \";\n    if (r >= 1900)\n      cout << 1;\n    else if (r >= 1600)\n      cout << 2;\n    else if (r >= 1400)\n      cout << 3;\n    else\n      cout << 4;\n    cout << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1676A",
+    "title": "Lucky?",
+    "code": "1676A",
+    "contestId": 1676,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1676/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1676A-lucky.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 1676A - Lucky? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    string s;\n    cin >> s;\n    int a = s[0] + s[1] + s[2], b = s[3] + s[4] + s[5];\n    cout << (a == b ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1692A",
+    "title": "Marathon",
+    "code": "1692A",
+    "contestId": 1692,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1692/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1692A-marathon.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1692A - Marathon (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b, c, d;\n    cin >> a >> b >> c >> d;\n    cout << (b > a) + (c > a) + (d > a) << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1703A",
+    "title": "YES or YES?",
+    "code": "1703A",
+    "contestId": 1703,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1703/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1703A-yes-or-yes.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 1703A - YES or YES? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    string s;\n    cin >> s;\n    for (char& c : s) c = tolower(c);\n    cout << (s == \"yes\" ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1742A",
+    "title": "Sum",
+    "code": "1742A",
+    "contestId": 1742,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1742/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1742A-sum.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1742A - Sum (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    cout << ((a + b == c || a + c == b || b + c == a) ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1760A",
+    "title": "Median?",
+    "code": "1760A",
+    "contestId": 1760,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1760/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1760A-median.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1760A - Median? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    cout << a + b + c - min({a, b, c}) - max({a, b, c}) << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1791A",
+    "title": "Codeforces Checking",
+    "code": "1791A",
+    "contestId": 1791,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1791/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1791A-codeforces-checking.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 1791A - Codeforces Checking (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  string s = \"codeforces\";\n  while (t--) {\n    char c;\n    cin >> c;\n    cout << (s.find(c) != string::npos ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1807A",
+    "title": "Plus or Minus",
+    "code": "1807A",
+    "contestId": 1807,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1807/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1807A-plus-or-minus.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1807A - Plus or Minus (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    cout << (a + b == c ? '+' : '-') << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1829B",
+    "title": "Blank Space",
+    "code": "1829B",
+    "contestId": 1829,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1829/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1829B-blank-space.cpp",
+    "lineCount": 24,
+    "codeContent": "// Codeforces 1829B - Blank Space (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    int cur = 0, ans = 0;\n    while (n--) {\n      int x;\n      cin >> x;\n      if (x == 0)\n        ans = max(ans, ++cur);\n      else\n        cur = 0;\n    }\n    cout << ans << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1857A",
+    "title": "Array Coloring",
+    "code": "1857A",
+    "contestId": 1857,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1857/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1857A-array-coloring.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 1857A - Array Coloring (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    int s = 0;\n    while (n--) {\n      int x;\n      cin >> x;\n      s += x;\n    }\n    cout << (s % 2 ? \"NO\" : \"YES\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1878A",
+    "title": "How Much Does Daytona Cost?",
+    "code": "1878A",
+    "contestId": 1878,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1878/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1878A-how-much-does-daytona-cost.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 1878A - How Much Does Daytona Cost? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n, k;\n    cin >> n >> k;\n    bool ok = false;\n    while (n--) {\n      int x;\n      cin >> x;\n      ok |= x == k;\n    }\n    cout << (ok ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1899A",
+    "title": "Game with Integers",
+    "code": "1899A",
+    "contestId": 1899,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1899/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1899A-game-with-integers.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 1899A - Game with Integers (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  ios::sync_with_stdio(false);\n  cin.tie(nullptr);\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    cout << (n % 3 == 0 ? \"Second\" : \"First\") << '\\n';\n  }\n  return 0;\n}\n"
+  },
+  {
+    "id": "Codeforces-189A",
+    "title": "Cut Ribbon",
+    "code": "189A",
+    "contestId": 189,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/189/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/189A-cut-ribbon.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 189A - Cut Ribbon (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, a, b, c;\n  cin >> n >> a >> b >> c;\n  vector<int> dp(n + 1, -1000000);\n  dp[0] = 0;\n  for (int i = 1; i <= n; i++) {\n    if (i >= a) dp[i] = max(dp[i], dp[i - a] + 1);\n    if (i >= b) dp[i] = max(dp[i], dp[i - b] + 1);\n    if (i >= c) dp[i] = max(dp[i], dp[i - c] + 1);\n  }\n  cout << dp[n] << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-1901A",
+    "title": "Line Trip",
+    "code": "1901A",
+    "contestId": 1901,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1901/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1901A-line-trip.cpp",
+    "lineCount": 22,
+    "codeContent": "// Codeforces 1901A - Line Trip (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n, x;\n    cin >> n >> x;\n    int prev = 0, ans = 0;\n    for (int i = 0, a; i < n; i++) {\n      cin >> a;\n      ans = max(ans, a - prev);\n      prev = a;\n    }\n    ans = max(ans, 2 * (x - prev));\n    cout << ans << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1903A",
+    "title": "Halloumi Boxes",
+    "code": "1903A",
+    "contestId": 1903,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1903/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1903A-halloumi-boxes.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 1903A - Halloumi Boxes (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n, k;\n    cin >> n >> k;\n    vector<int> a(n);\n    for (int& x : a) cin >> x;\n    cout << ((k > 1 || is_sorted(a.begin(), a.end())) ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1915A",
+    "title": "Odd One Out",
+    "code": "1915A",
+    "contestId": 1915,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1915/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1915A-odd-one-out.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1915A - Odd One Out (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    cout << (a == b ? c : a == c ? b : a) << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1999A",
+    "title": "A+B Again?",
+    "code": "1999A",
+    "contestId": 1999,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1999/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1999A-a-b-again.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 1999A - A+B Again? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int t;\n  cin >> t;\n  while (t--) {\n    int n;\n    cin >> n;\n    cout << n / 10 + n % 10 << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-1A",
+    "title": "Theatre Square",
+    "code": "1A",
+    "contestId": 1,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/1/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/1A-theatre-square.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 1A - Theatre Square (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long n, m, a;\n  cin >> n >> m >> a;\n  cout << ((n + a - 1) / a) * ((m + a - 1) / a) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-200B",
+    "title": "Drinks",
+    "code": "200B",
+    "contestId": 200,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/200/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/200B-drinks.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 200B - Drinks (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  double sum = 0;\n  for (int i = 0, x; i < n; i++) {\n    cin >> x;\n    sum += x;\n  }\n  cout << fixed << setprecision(12) << sum / n << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-208A",
+    "title": "Dubstep",
+    "code": "208A",
+    "contestId": 208,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/208/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/208A-dubstep.cpp",
+    "lineCount": 20,
+    "codeContent": "// Codeforces 208A - Dubstep (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  string token;\n  for (int i = 0; i < (int)s.size();) {\n    if (s.substr(i, 3) == \"WUB\")\n      i += 3;\n    else {\n      if (!token.empty()) token += ' ';\n      while (i < (int)s.size() && s.substr(i, 3) != \"WUB\") token += s[i++];\n    }\n  }\n  cout << token << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-228A",
+    "title": "Is your horseshoe on the other hoof?",
+    "code": "228A",
+    "contestId": 228,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/228/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/228A-is-your-horseshoe-on-the-other-hoof.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 228A - Is your horseshoe on the other hoof? (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  set<int> s;\n  for (int i = 0, x; i < 4; i++) {\n    cin >> x;\n    s.insert(x);\n  }\n  cout << 4 - s.size() << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-230A",
+    "title": "Dragons",
+    "code": "230A",
+    "contestId": 230,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/230/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/230A-dragons.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 230A - Dragons (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int s, n;\n  cin >> s >> n;\n  vector<pair<int, int>> a(n);\n  for (auto& x : a) cin >> x.first >> x.second;\n  sort(a.begin(), a.end());\n  for (auto [b, c] : a) {\n    if (s <= b) {\n      cout << \"NO\\n\";\n      return 0;\n    }\n    s += c;\n  }\n  cout << \"YES\\n\";\n}\n"
+  },
+  {
+    "id": "Codeforces-230B",
+    "title": "T-primes",
+    "code": "230B",
+    "contestId": 230,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/230/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/230B-t-primes.cpp",
+    "lineCount": 29,
+    "codeContent": "// Codeforces 230B - T-primes (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nusing ll = long long;\nint main() {\n  ios::sync_with_stdio(false);\n  cin.tie(nullptr);\n  int n;\n  cin >> n;\n  vector<ll> a(n);\n  ll mx = 0;\n  for (auto& x : a) {\n    cin >> x;\n    mx = max(mx, x);\n  }\n  ll lim = sqrtl(mx) + 1;\n  vector<bool> p(lim + 1, true);\n  p[0] = p[1] = false;\n  for (ll i = 2; i * i <= lim; i++)\n    if (p[i])\n      for (ll j = i * i; j <= lim; j += i) p[j] = false;\n  for (ll x : a) {\n    ll r = sqrtl(x);\n    cout << (r * r == x && r <= lim && p[r] ? \"YES\" : \"NO\") << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-231A",
+    "title": "Team",
+    "code": "231A",
+    "contestId": 231,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/231/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/231A-team.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 231A - Team (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  cin >> n;\n  while (n--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    ans += (a + b + c >= 2);\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-236A",
+    "title": "Boy or Girl",
+    "code": "236A",
+    "contestId": 236,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/236/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/236A-boy-or-girl.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 236A - Boy or Girl (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  set<char> t(s.begin(), s.end());\n  cout << (t.size() % 2 ? \"IGNORE HIM!\" : \"CHAT WITH HER!\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-25A",
+    "title": "IQ Test",
+    "code": "25A",
+    "contestId": 25,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/25/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/25A-iq-test.cpp",
+    "lineCount": 22,
+    "codeContent": "// Codeforces 25A - IQ Test (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  int ev = 0;\n  for (int& x : a) {\n    cin >> x;\n    ev += x % 2 == 0;\n  }\n  bool wantEven = ev == 1;\n  for (int i = 0; i < n; i++)\n    if ((a[i] % 2 == 0) == wantEven) {\n      cout << i + 1 << '\\n';\n      break;\n    }\n}\n"
+  },
+  {
+    "id": "Codeforces-263A",
+    "title": "Beautiful Matrix",
+    "code": "263A",
+    "contestId": 263,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/263/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/263A-beautiful-matrix.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 263A - Beautiful Matrix (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int x;\n  for (int i = 0; i < 25; i++) {\n    cin >> x;\n    if (x) cout << abs(i / 5 - 2) + abs(i % 5 - 2) << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-266A",
+    "title": "Stones on the Table",
+    "code": "266A",
+    "contestId": 266,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/266/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/266A-stones-on-the-table.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 266A - Stones on the Table (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  string s;\n  cin >> n >> s;\n  for (int i = 1; i < n; i++) ans += (s[i] == s[i - 1]);\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-266B",
+    "title": "Queue at the School",
+    "code": "266B",
+    "contestId": 266,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/266/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/266B-queue-at-the-school.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 266B - Queue at the School (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, t;\n  string s;\n  cin >> n >> t >> s;\n  while (t--) {\n    for (int i = 0; i + 1 < n; i++)\n      if (s[i] == 'B' && s[i + 1] == 'G') {\n        swap(s[i], s[i + 1]);\n        i++;\n      }\n  }\n  cout << s << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-268A",
+    "title": "Games",
+    "code": "268A",
+    "contestId": 268,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/268/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/268A-games.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 268A - Games (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  cin >> n;\n  vector<int> h(n), a(n);\n  for (int i = 0; i < n; i++) cin >> h[i] >> a[i];\n  for (int i = 0; i < n; i++)\n    for (int j = 0; j < n; j++) ans += (i != j && h[i] == a[j]);\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-271A",
+    "title": "Beautiful Year",
+    "code": "271A",
+    "contestId": 271,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/271/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/271A-beautiful-year.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 271A - Beautiful Year (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int y;\n  cin >> y;\n  for (++y;; ++y) {\n    string s = to_string(y);\n    set<char> t(s.begin(), s.end());\n    if (t.size() == s.size()) {\n      cout << y << '\\n';\n      break;\n    }\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-281A",
+    "title": "Word Capitalization",
+    "code": "281A",
+    "contestId": 281,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/281/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/281A-word-capitalization.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 281A - Word Capitalization (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  s[0] = toupper(s[0]);\n  cout << s << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-282A",
+    "title": "Bit++",
+    "code": "282A",
+    "contestId": 282,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/282/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/282A-bit.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 282A - Bit++ (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, x = 0;\n  cin >> n;\n  while (n--) {\n    string s;\n    cin >> s;\n    if (s.find(\"++\") != string::npos)\n      ++x;\n    else\n      --x;\n  }\n  cout << x << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-318A",
+    "title": "Even Odds",
+    "code": "318A",
+    "contestId": 318,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/318/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/318A-even-odds.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 318A - Even Odds (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long n, k;\n  cin >> n >> k;\n  long long odds = (n + 1) / 2;\n  cout << (k <= odds ? 2 * k - 1 : 2 * (k - odds)) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-337A",
+    "title": "Puzzles",
+    "code": "337A",
+    "contestId": 337,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/337/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/337A-puzzles.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 337A - Puzzles (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, m;\n  cin >> n >> m;\n  vector<int> a(m);\n  for (int& x : a) cin >> x;\n  sort(a.begin(), a.end());\n  int ans = INT_MAX;\n  for (int i = 0; i + n <= m; i++) ans = min(ans, a[i + n - 1] - a[i]);\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-339A",
+    "title": "Helpful Maths",
+    "code": "339A",
+    "contestId": 339,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/339/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/339A-helpful-maths.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 339A - Helpful Maths (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  vector<char> v;\n  for (char c : s)\n    if (c != '+') v.push_back(c);\n  sort(v.begin(), v.end());\n  for (int i = 0; i < (int)v.size(); i++) {\n    if (i) cout << '+';\n    cout << v[i];\n  }\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-339B",
+    "title": "Xenia and Ringroad",
+    "code": "339B",
+    "contestId": 339,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/339/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/339B-xenia-and-ringroad.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 339B - Xenia and Ringroad (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, m;\n  cin >> n >> m;\n  long long cur = 1, ans = 0;\n  while (m--) {\n    int x;\n    cin >> x;\n    ans += (x - cur + n) % n;\n    cur = x;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-344A",
+    "title": "Magnets",
+    "code": "344A",
+    "contestId": 344,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/344/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/344A-magnets.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 344A - Magnets (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  string prev, s;\n  cin >> n;\n  while (n--) {\n    cin >> s;\n    if (s != prev) ans++;\n    prev = s;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-381A",
+    "title": "Sereja and Dima",
+    "code": "381A",
+    "contestId": 381,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/381/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/381A-sereja-and-dima.cpp",
+    "lineCount": 25,
+    "codeContent": "// Codeforces 381A - Sereja and Dima (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  for (int& x : a) cin >> x;\n  int l = 0, r = n - 1, s = 0, d = 0;\n  for (int turn = 0; l <= r; turn++) {\n    int x;\n    if (a[l] > a[r])\n      x = a[l++];\n    else\n      x = a[r--];\n    if (turn % 2 == 0)\n      s += x;\n    else\n      d += x;\n  }\n  cout << s << ' ' << d << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-405A",
+    "title": "Gravity Flip",
+    "code": "405A",
+    "contestId": 405,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/405/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/405A-gravity-flip.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 405A - Gravity Flip (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  for (int& x : a) cin >> x;\n  sort(a.begin(), a.end());\n  for (int x : a) cout << x << ' ';\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-41A",
+    "title": "Translation",
+    "code": "41A",
+    "contestId": 41,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/41/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/41A-translation.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 41A - Translation (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string a, b;\n  cin >> a >> b;\n  reverse(a.begin(), a.end());\n  cout << (a == b ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-427A",
+    "title": "Police Recruits",
+    "code": "427A",
+    "contestId": 427,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/427/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/427A-police-recruits.cpp",
+    "lineCount": 22,
+    "codeContent": "// Codeforces 427A - Police Recruits (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, free = 0, ans = 0;\n  cin >> n;\n  while (n--) {\n    int x;\n    cin >> x;\n    if (x == -1) {\n      if (free)\n        free--;\n      else\n        ans++;\n    } else\n      free += x;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-443A",
+    "title": "Anton and Letters",
+    "code": "443A",
+    "contestId": 443,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/443/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/443A-anton-and-letters.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 443A - Anton and Letters (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  getline(cin, s);\n  set<char> t;\n  for (char c : s)\n    if (isalpha(c)) t.insert(c);\n  cout << t.size() << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-467A",
+    "title": "George and Accommodation",
+    "code": "467A",
+    "contestId": 467,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/467/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/467A-george-and-accommodation.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 467A - George and Accommodation (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  cin >> n;\n  while (n--) {\n    int a, b;\n    cin >> a >> b;\n    ans += (b - a >= 2);\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-469A",
+    "title": "I Wanna Be the Guy",
+    "code": "469A",
+    "contestId": 469,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/469/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/469A-i-wanna-be-the-guy.cpp",
+    "lineCount": 31,
+    "codeContent": "// Codeforces 469A - I Wanna Be the Guy (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  vector<bool> v(n + 1);\n  int p;\n  cin >> p;\n  while (p--) {\n    int x;\n    cin >> x;\n    v[x] = 1;\n  }\n  int q;\n  cin >> q;\n  while (q--) {\n    int x;\n    cin >> x;\n    v[x] = 1;\n  }\n  for (int i = 1; i <= n; i++)\n    if (!v[i]) {\n      cout << \"Oh, my keyboard!\\n\";\n      return 0;\n    }\n  cout << \"I become the guy.\\n\";\n}\n"
+  },
+  {
+    "id": "Codeforces-479A",
+    "title": "Expression",
+    "code": "479A",
+    "contestId": 479,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/479/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/479A-expression.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 479A - Expression (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long a, b, c;\n  cin >> a >> b >> c;\n  cout << max({a + b + c, a * b * c, (a + b) * c, a * (b + c), a + b * c,\n               a * b + c})\n       << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-486A",
+    "title": "Calculating Function",
+    "code": "486A",
+    "contestId": 486,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/486/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/486A-calculating-function.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 486A - Calculating Function (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long n;\n  cin >> n;\n  cout << (n % 2 == 0 ? n / 2 : -(n + 1) / 2) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-492B",
+    "title": "Vanya and Lanterns",
+    "code": "492B",
+    "contestId": 492,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/492/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/492B-vanya-and-lanterns.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 492B - Vanya and Lanterns (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  double l;\n  cin >> n >> l;\n  vector<double> a(n);\n  for (auto& x : a) cin >> x;\n  sort(a.begin(), a.end());\n  double ans = max(a[0], l - a.back());\n  for (int i = 1; i < n; i++) ans = max(ans, (a[i] - a[i - 1]) / 2);\n  cout << fixed << setprecision(10) << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-4A",
+    "title": "Watermelon",
+    "code": "4A",
+    "contestId": 4,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/4/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/4A-watermelon.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 4A - Watermelon (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int w;\n  cin >> w;\n  cout << (w > 2 && w % 2 == 0 ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-4C",
+    "title": "Registration System",
+    "code": "4C",
+    "contestId": 4,
+    "index": "C",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/4/C",
+    "rating": 1200,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/4C-registration-system.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 4C - Registration System (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  unordered_map<string, int> cnt;\n  while (n--) {\n    string s;\n    cin >> s;\n    if (!cnt[s]++)\n      cout << \"OK\\n\";\n    else\n      cout << s << cnt[s] - 1 << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-50A",
+    "title": "Domino Piling",
+    "code": "50A",
+    "contestId": 50,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/50/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/50A-domino-piling.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 50A - Domino Piling (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long m, n;\n  cin >> m >> n;\n  cout << m * n / 2 << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-510A",
+    "title": "Fox And Snake",
+    "code": "510A",
+    "contestId": 510,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/510/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/510A-fox-and-snake.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 510A - Fox And Snake (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, m;\n  cin >> n >> m;\n  for (int i = 0; i < n; i++) {\n    if (i % 2 == 0)\n      cout << string(m, '#');\n    else if (i % 4 == 1)\n      cout << string(m - 1, '.') << '#';\n    else\n      cout << '#' << string(m - 1, '.');\n    cout << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-520A",
+    "title": "Pangram",
+    "code": "520A",
+    "contestId": 520,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/520/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/520A-pangram.cpp",
+    "lineCount": 14,
+    "codeContent": "// Codeforces 520A - Pangram (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  string s;\n  cin >> n >> s;\n  set<char> x;\n  for (char c : s) x.insert(tolower(c));\n  cout << (x.size() == 26 ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-546A",
+    "title": "Soldier and Bananas",
+    "code": "546A",
+    "contestId": 546,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/546/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/546A-soldier-and-bananas.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 546A - Soldier and Bananas (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long k, n, w;\n  cin >> k >> n >> w;\n  long long cost = k * w * (w + 1) / 2;\n  cout << max(0LL, cost - n) << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-580A",
+    "title": "Kefa and First Steps",
+    "code": "580A",
+    "contestId": 580,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/580/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/580A-kefa-and-first-steps.cpp",
+    "lineCount": 21,
+    "codeContent": "// Codeforces 580A - Kefa and First Steps (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  int prev = 0, cur = 0, ans = 0;\n  for (int i = 0, x; i < n; i++) {\n    cin >> x;\n    if (i == 0 || x >= prev)\n      cur++;\n    else\n      cur = 1;\n    ans = max(ans, cur);\n    prev = x;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-581A",
+    "title": "Vasya the Hipster",
+    "code": "581A",
+    "contestId": 581,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/581/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/581A-vasya-the-hipster.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 581A - Vasya the Hipster (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int a, b;\n  cin >> a >> b;\n  cout << min(a, b) << ' ' << abs(a - b) / 2 << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-58A",
+    "title": "Chat room",
+    "code": "58A",
+    "contestId": 58,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/58/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/58A-chat-room.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 58A - Chat room (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  string w = \"hello\";\n  int j = 0;\n  for (char c : s)\n    if (j < 5 && c == w[j]) j++;\n  cout << (j == 5 ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-59A",
+    "title": "Word",
+    "code": "59A",
+    "contestId": 59,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/59/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/59A-word.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 59A - Word (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  int u = 0, l = 0;\n  for (char c : s)\n    if (isupper(c))\n      u++;\n    else\n      l++;\n  for (char& c : s) c = (u > l ? toupper(c) : tolower(c));\n  cout << s << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-617A",
+    "title": "Elephant",
+    "code": "617A",
+    "contestId": 617,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/617/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/617A-elephant.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 617A - Elephant (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int x;\n  cin >> x;\n  cout << (x + 4) / 5 << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-61A",
+    "title": "Ultra-Fast Mathematician",
+    "code": "61A",
+    "contestId": 61,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/61/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/61A-ultra-fast-mathematician.cpp",
+    "lineCount": 12,
+    "codeContent": "// Codeforces 61A - Ultra-Fast Mathematician (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string a, b;\n  cin >> a >> b;\n  for (int i = 0; i < (int)a.size(); i++) cout << (a[i] == b[i] ? '0' : '1');\n  cout << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-630A",
+    "title": "Again Twenty Five!",
+    "code": "630A",
+    "contestId": 630,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/630/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/630A-again-twenty-five.cpp",
+    "lineCount": 11,
+    "codeContent": "// Codeforces 630A - Again Twenty Five! (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  long long n;\n  cin >> n;\n  cout << 25 << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-677A",
+    "title": "Vanya and Fence",
+    "code": "677A",
+    "contestId": 677,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/677/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/677A-vanya-and-fence.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 677A - Vanya and Fence (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, h, ans = 0;\n  cin >> n >> h;\n  while (n--) {\n    int x;\n    cin >> x;\n    ans += (x > h ? 2 : 1);\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-69A",
+    "title": "Young Physicist",
+    "code": "69A",
+    "contestId": 69,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/69/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/69A-young-physicist.cpp",
+    "lineCount": 19,
+    "codeContent": "// Codeforces 69A - Young Physicist (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  long long x = 0, y = 0, z = 0;\n  while (n--) {\n    int a, b, c;\n    cin >> a >> b >> c;\n    x += a;\n    y += b;\n    z += c;\n  }\n  cout << (x == 0 && y == 0 && z == 0 ? \"YES\" : \"NO\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-705A",
+    "title": "Hulk",
+    "code": "705A",
+    "contestId": 705,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/705/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/705A-hulk.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 705A - Hulk (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  for (int i = 1; i <= n; i++) {\n    if (i > 1) cout << \" that \";\n    cout << (i % 2 ? \"I hate\" : \"I love\");\n  }\n  cout << \" it\\n\";\n}\n"
+  },
+  {
+    "id": "Codeforces-706B",
+    "title": "Interesting Drink",
+    "code": "706B",
+    "contestId": 706,
+    "index": "B",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/706/B",
+    "rating": 1000,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/706B-interesting-drink.cpp",
+    "lineCount": 22,
+    "codeContent": "// Codeforces 706B - Interesting Drink (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  ios::sync_with_stdio(false);\n  cin.tie(nullptr);\n  int n;\n  cin >> n;\n  vector<int> a(n);\n  for (int& x : a) cin >> x;\n  sort(a.begin(), a.end());\n  int q;\n  cin >> q;\n  while (q--) {\n    int m;\n    cin >> m;\n    cout << upper_bound(a.begin(), a.end(), m) - a.begin() << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-71A",
+    "title": "Way Too Long Words",
+    "code": "71A",
+    "contestId": 71,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/71/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/71A-way-too-long-words.cpp",
+    "lineCount": 18,
+    "codeContent": "// Codeforces 71A - Way Too Long Words (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  while (n--) {\n    string s;\n    cin >> s;\n    if (s.size() > 10)\n      cout << s.front() << s.size() - 2 << s.back() << '\\n';\n    else\n      cout << s << '\\n';\n  }\n}\n"
+  },
+  {
+    "id": "Codeforces-723A",
+    "title": "The New Year: Meeting Friends",
+    "code": "723A",
+    "contestId": 723,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/723/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/723A-the-new-year-meeting-friends.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 723A - The New Year: Meeting Friends (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int a, b, c;\n  cin >> a >> b >> c;\n  int x[3] = {a, b, c};\n  sort(x, x + 3);\n  cout << x[2] - x[0] << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-732A",
+    "title": "Buy a Shovel",
+    "code": "732A",
+    "contestId": 732,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/732/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/732A-buy-a-shovel.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 732A - Buy a Shovel (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int k, r;\n  cin >> k >> r;\n  for (int i = 1;; i++)\n    if ((k * i) % 10 == 0 || (k * i) % 10 == r) {\n      cout << i << '\\n';\n      break;\n    }\n}\n"
+  },
+  {
+    "id": "Codeforces-734A",
+    "title": "Anton and Danik",
+    "code": "734A",
+    "contestId": 734,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/734/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/734A-anton-and-danik.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 734A - Anton and Danik (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  string s;\n  cin >> n >> s;\n  int a = count(s.begin(), s.end(), 'A');\n  cout << (a > n - a ? \"Anton\" : a < n - a ? \"Danik\" : \"Friendship\") << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-750A",
+    "title": "New Year and Hurry",
+    "code": "750A",
+    "contestId": 750,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/750/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/750A-new-year-and-hurry.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 750A - New Year and Hurry (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, k;\n  cin >> n >> k;\n  int time = 240 - k, ans = 0;\n  for (int i = 1; i <= n && time >= 5 * i; i++) {\n    time -= 5 * i;\n    ans++;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-785A",
+    "title": "Anton and Polyhedrons",
+    "code": "785A",
+    "contestId": 785,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/785/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/785A-anton-and-polyhedrons.cpp",
+    "lineCount": 25,
+    "codeContent": "// Codeforces 785A - Anton and Polyhedrons (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, ans = 0;\n  cin >> n;\n  while (n--) {\n    string s;\n    cin >> s;\n    if (s == \"Tetrahedron\")\n      ans += 4;\n    else if (s == \"Cube\")\n      ans += 6;\n    else if (s == \"Octahedron\")\n      ans += 8;\n    else if (s == \"Dodecahedron\")\n      ans += 12;\n    else\n      ans += 20;\n  }\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-791A",
+    "title": "Bear and Big Brother",
+    "code": "791A",
+    "contestId": 791,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/791/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/791A-bear-and-big-brother.cpp",
+    "lineCount": 16,
+    "codeContent": "// Codeforces 791A - Bear and Big Brother (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int a, b, y = 0;\n  cin >> a >> b;\n  while (a <= b) {\n    a *= 3;\n    b *= 2;\n    ++y;\n  }\n  cout << y << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-96A",
+    "title": "Football",
+    "code": "96A",
+    "contestId": 96,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/96/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/96A-football.cpp",
+    "lineCount": 15,
+    "codeContent": "// Codeforces 96A - Football (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  string s;\n  cin >> s;\n  cout << (s.find(\"0000000\") != string::npos ||\n                   s.find(\"1111111\") != string::npos\n               ? \"YES\"\n               : \"NO\")\n       << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-977A",
+    "title": "Wrong Subtraction",
+    "code": "977A",
+    "contestId": 977,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/977/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/977A-wrong-subtraction.cpp",
+    "lineCount": 17,
+    "codeContent": "// Codeforces 977A - Wrong Subtraction (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n, k;\n  cin >> n >> k;\n  while (k--) {\n    if (n % 10)\n      n--;\n    else\n      n /= 10;\n  }\n  cout << n << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-996A",
+    "title": "Hit the Lottery",
+    "code": "996A",
+    "contestId": 996,
+    "index": "A",
+    "category": "Codeforces Beginner 100",
+    "platform": "Codeforces",
+    "url": "https://codeforces.com/problemset/problem/996/A",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Beginner-100-Practice/996A-hit-the-lottery.cpp",
+    "lineCount": 13,
+    "codeContent": "// Codeforces 996A - Hit the Lottery (C++17)\n// Local practice reference adapted from the user-provided solution list.\n\n#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n;\n  cin >> n;\n  int ans = 0;\n  for (int d : {100, 20, 10, 5, 1}) ans += n / d, n %= d;\n  cout << ans << '\\n';\n}\n"
+  },
+  {
+    "id": "Codeforces-main",
+    "title": "main",
+    "code": "main",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/CF-231a/main.cpp",
+    "lineCount": 23,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int n;\r\n    cin >> n;\r\n\r\n    int solved = 0;\r\n    for (int i = 0; i < n; ++i) {\r\n        int petya, vasya, tonya;\r\n        cin >> petya >> vasya >> tonya;\r\n        if (petya + vasya + tonya >= 2) {\r\n            ++solved;\r\n        }\r\n    }\r\n\r\n    cout << solved << '\\n';\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-main",
+    "title": "main",
+    "code": "main",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/CF-282a-bit/main.cpp",
+    "lineCount": 13,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    // Problem: 282A - Bit++\r\n    // Solve here\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-main",
+    "title": "main",
+    "code": "main",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/CF-4a/main.cpp",
+    "lineCount": 13,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    // Problem: 4A - Арбуз\r\n    // Solve here\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-main",
+    "title": "main",
+    "code": "main",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/CF-a-array-and-operations/main.cpp",
+    "lineCount": 12,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    // Problem: A. Array and Operations\r\n    // Solve here\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-main",
+    "title": "main",
+    "code": "main",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/CF-b-binary-search/main.cpp",
+    "lineCount": 13,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    // Problem: B. Binary Search\r\n    // Solve here\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-A - В поисках удобства",
+    "title": "A - В поисках удобства",
+    "code": "A - В поисках удобства",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/A - В поисках удобства.cpp",
+    "lineCount": 26,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int x0, y0, R;\r\n        cin >> x0 >> y0 >> R;\r\n\r\n        for (int dx = -R; dx <= R; dx++) {\r\n            for (int dy = -R; dy <= R; dy++) {\r\n\r\n                if (dx * dx + dy * dy == R * R) {\r\n                    cout << x0 + dx << \" \" << y0 + dy << '\\n';\r\n                    goto next;\r\n                }\r\n            }\r\n        }\r\n\r\n        next:;\r\n    }\r\n\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-B. Не пошло в печать",
+    "title": "B. Не пошло в печать",
+    "code": "B. Не пошло в печать",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/B. Не пошло в печать.cpp",
+    "lineCount": 59,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nconst int MAXN = 200000 + 5;\r\n\r\nbool printed[MAXN];\r\nint st[MAXN];   // stack of documents\r\nint top;        // top index of stack\r\n\r\nvoid solveCase(int n, string s) {\r\n    memset(printed, false, sizeof(printed));\r\n    top = 0;\r\n\r\n    for (int i = 0; i < n; ++i) {\r\n        if (s[i] == '1') {\r\n            st[++top] = i + 1;\r\n        } else if (s[i] == '2') {\r\n            if (top > 0) {\r\n                printed[st[top]] = true;\r\n                top--;\r\n            } else {\r\n                 printed[i + 1] = true;\r\n            }\r\n        } else if (s[i] == '3') {\r\n            printed[i + 1] = true;\r\n        }\r\n    }\r\n\r\n    int cnt = 0;\r\n    for (int i = 1; i <= n; ++i) {\r\n        if (!printed[i]) cnt++;\r\n    }\r\n\r\n    cout << cnt << \"\\n\";\r\n    for (int i = 1; i <= n; ++i) {\r\n        if (!printed[i]) cout << i << \" \";\r\n    }\r\n    cout << \"\\n\";\r\n}\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        cin >> n;\r\n\r\n        string s;\r\n        cin >> s;\r\n\r\n        solveCase(n, s);\r\n    }\r\n\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-C. Неразделённая любовь",
+    "title": "C. Неразделённая любовь",
+    "code": "C. Неразделённая любовь",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/C. Неразделённая любовь.cpp",
+    "lineCount": 39,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        cin >> n;\r\n\r\n        vector<long long> a(n);\r\n\r\n        for (int i = 0; i < n; i++) {\r\n            cin >> a[i];\r\n        }\r\n\r\n        vector<long long> value(n);\r\n\r\n        for (int x = 0; x <= n - 5; x++) {\r\n            value[x] = a[x] + a[x + 2] - a[x + 4];\r\n        }\r\n\r\n        long long ans = 0;\r\n\r\n        for (int x = 0; x <= n - 5; x++) {\r\n            for (int y = x + 1; y <= n - 5; y++) {\r\n\r\n                if (abs(x - y) >= 5 &&\r\n                    value[x] == value[y]) {\r\n                    ans++;\r\n                }\r\n            }\r\n        }\r\n\r\n        cout << ans << '\\n';\r\n    }\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-D. Юстировка",
+    "title": "D. Юстировка",
+    "code": "D. Юстировка",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/D. Юстировка.cpp",
+    "lineCount": 87,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nusing ll = long long;\r\n\r\nconst ll INF = 4'000'000'000'000'000'000LL;\r\n\r\nll need(ll a, ll b, ll c, ll target) {\r\n    ll sum = a + b + c;\r\n\r\n    if (sum >= target)\r\n        return 0;\r\n\r\n    if (a == b && b == c)\r\n        return INF;\r\n\r\n    if (a <= b && b <= c) {\r\n        ll setup1 = b - a + 1;\r\n        ll setup2 = c - b + 1;\r\n        ll setup = min(setup1, setup2);\r\n\r\n        return target - sum + 2 * setup;\r\n    }\r\n\r\n    return target - sum;\r\n}\r\n\r\nbool possible(ll target, ll k, const vector<array<ll, 3>>& labs) {\r\n    ll used = 0;\r\n\r\n    for (auto [a, b, c] : labs) {\r\n        ll operations = need(a, b, c, target);\r\n\r\n        if (operations >= INF)\r\n            return false;\r\n\r\n        if (operations > k - used)\r\n            return false;\r\n\r\n        used += operations;\r\n    }\r\n\r\n    return true;\r\n}\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        ll k;\r\n\r\n        cin >> n >> k;\r\n\r\n        vector<array<ll, 3>> labs(n);\r\n\r\n        ll low = INF;\r\n\r\n        for (int i = 0; i < n; i++) {\r\n            cin >> labs[i][0]\r\n                >> labs[i][1]\r\n                >> labs[i][2];\r\n\r\n            ll sum = labs[i][0] + labs[i][1] + labs[i][2];\r\n            low = min(low, sum);\r\n        }\r\n\r\n        ll high = low + k + 1;\r\n\r\n        while (low + 1 < high) {\r\n            ll mid = low + (high - low) / 2;\r\n\r\n            if (possible(mid, k, labs))\r\n                low = mid;\r\n            else\r\n                high = mid;\r\n        }\r\n\r\n        cout << low << '\\n';\r\n    }\r\n\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-E.Раскаяние уже в пути",
+    "title": "E.Раскаяние уже в пути",
+    "code": "E.Раскаяние уже в пути",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/E.Раскаяние уже в пути.cpp",
+    "lineCount": 73,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nusing ll = long long;\r\n\r\nll cost(ll x, ll y) {\r\n    return x == y ? 2 : 1;\r\n}\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        cin >> n;\r\n\r\n        vector<ll> a(n), b(n);\r\n\r\n        for (ll &x : a)\r\n            cin >> x;\r\n\r\n        for (ll &x : b)\r\n            cin >> x;\r\n\r\n        ll thegrilla = 0;\r\n\r\n        if (n == 1) {\r\n            thegrilla = cost(a[0], b[0]);\r\n            cout << thegrilla << '\\n';\r\n            continue;\r\n        }\r\n\r\n        vector<ll> vertical(n);\r\n        vector<ll> forward(n - 1);\r\n        vector<ll> backward(n - 1);\r\n\r\n        for (int i = 0; i < n; i++)\r\n            vertical[i] = cost(a[i], b[i]);\r\n\r\n        for (int i = 0; i + 1 < n; i++) {\r\n            forward[i] = cost(a[i], b[i + 1]);\r\n            backward[i] = cost(a[i + 1], b[i]);\r\n        }\r\n\r\n        ll base = vertical[n - 1];\r\n\r\n        for (int i = 0; i + 1 < n; i++)\r\n            base += backward[i];\r\n\r\n        ll prefix = 0;\r\n        ll suffix = 0;\r\n\r\n        for (int i = 0; i + 1 < n; i++)\r\n            suffix += forward[i];\r\n\r\n        thegrilla = base + suffix;\r\n\r\n        for (int m = 1; m < n; m++) {\r\n            prefix += vertical[m - 1];\r\n            suffix -= forward[m - 1];\r\n\r\n            thegrilla = max(thegrilla, base + prefix + suffix);\r\n        }\r\n\r\n        cout << thegrilla << '\\n';\r\n    }\r\n\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-F. Чайный купаж",
+    "title": "F. Чайный купаж",
+    "code": "F. Чайный купаж",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Div-3___7.10.2026/F. Чайный купаж.cpp",
+    "lineCount": 96,
+    "codeContent": "#include <bits/stdc++.h>\r\nusing namespace std;\r\n\r\nusing ll = long long;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n\r\n    const int MAXA = 1000000;\r\n\r\n    vector<int> spf(MAXA + 1);\r\n\r\n    for (int i = 0; i <= MAXA; i++)\r\n        spf[i] = i;\r\n\r\n    for (int i = 2; 1LL * i * i <= MAXA; i++) {\r\n        if (spf[i] == i) {\r\n            for (int j = i * i; j <= MAXA; j += i) {\r\n                if (spf[j] == j)\r\n                    spf[j] = i;\r\n            }\r\n        }\r\n    }\r\n\r\n    vector<int> squareFree(MAXA + 1);\r\n\r\n    for (int x = 1; x <= MAXA; x++) {\r\n        int y = x;\r\n        int result = 1;\r\n\r\n        while (y > 1) {\r\n            int p = spf[y];\r\n            int cnt = 0;\r\n\r\n            while (y % p == 0) {\r\n                y /= p;\r\n                cnt++;\r\n            }\r\n\r\n            if (cnt % 2 == 1)\r\n                result *= p;\r\n        }\r\n\r\n        squareFree[x] = result;\r\n    }\r\n\r\n    int t;\r\n    cin >> t;\r\n\r\n    while (t--) {\r\n        int n;\r\n        cin >> n;\r\n\r\n        vector<int> a(n);\r\n        vector<ll> count(MAXA + 1);\r\n\r\n        for (int& x : a) {\r\n            cin >> x;\r\n            count[squareFree[x]]++;\r\n        }\r\n\r\n        ll answer = 0;\r\n        set<int> oddPrimes;\r\n\r\n        for (int x : a) {\r\n            int y = squareFree[x];\r\n            while (y > 1) {\r\n                int p = spf[y];\r\n                if (oddPrimes.find(p) != oddPrimes.end())\r\n                    oddPrimes.erase(p);\r\n                else\r\n                    oddPrimes.insert(p);\r\n                y /= p;\r\n            }\r\n\r\n            if (oddPrimes.size() <= 7) {\r\n                int prefixKernel = 1;\r\n                bool withinLimit = true;\r\n                for (int p : oddPrimes) {\r\n                    if (prefixKernel > MAXA / p) {\r\n                        withinLimit = false;\r\n                        break;\r\n                    }\r\n                    prefixKernel *= p;\r\n                }\r\n                if (withinLimit)\r\n                    answer += count[prefixKernel];\r\n            }\r\n        }\r\n\r\n        cout << answer << '\\n';\r\n    }\r\n\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-InSearchofanEasyProblem",
+    "title": "InSearchofanEasyProblem",
+    "code": "InSearchofanEasyProblem",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/InSearchofanEasyProblem.cpp",
+    "lineCount": 21,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int n;\r\n    cin >> n;\r\n\r\n    for (int i = 0; i < n; i++) {\r\n        int opinion;\r\n        cin >> opinion;\r\n\r\n        if (opinion == 1) {\r\n            cout << \"HARD\" << endl;\r\n            return 0;\r\n        }\r\n    }\r\n\r\n    cout << \"EASY\" << endl;\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-Multiplycation",
+    "title": "Multiplycation",
+    "code": "Multiplycation",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Multiplycation.cpp",
+    "lineCount": 87,
+    "codeContent": "#include <iostream>\r\n#include <string>\r\n#include <algorithm>\r\n\r\n// Helper: Add two number strings\r\nstd::string addStrings(std::string a, std::string b) {\r\n    std::string result = \"\";\r\n    int carry = 0;\r\n    int i = a.size() - 1, j = b.size() - 1;\r\n    \r\n    while (i >= 0 || j >= 0 || carry) {\r\n        int sum = carry;\r\n        if (i >= 0) sum += a[i--] - '0';\r\n        if (j >= 0) sum += b[j--] - '0';\r\n        result = char(sum % 10 + '0') + result;\r\n        carry = sum / 10;\r\n    }\r\n    return result;\r\n}\r\n\r\n// Helper: Subtract two number strings (assumes a >= b)\r\nstd::string subtractStrings(std::string a, std::string b) {\r\n    std::string result = \"\";\r\n    int borrow = 0;\r\n    int i = a.size() - 1, j = b.size() - 1;\r\n    \r\n    while (i >= 0) {\r\n        int diff = (a[i] - '0') - borrow;\r\n        if (j >= 0) diff -= (b[j--] - '0');\r\n        if (diff < 0) {\r\n            diff += 10;\r\n            borrow = 1;\r\n        } else {\r\n            borrow = 0;\r\n        }\r\n        result = char(diff + '0') + result;\r\n        i--;\r\n    }\r\n    \r\n    // Remove leading zeros\r\n    size_t pos = result.find_first_not_of('0');\r\n    return (pos == std::string::npos) ? \"0\" : result.substr(pos);\r\n}\r\n\r\n// Karatsuba multiplication\r\nstd::string karatsuba(std::string x, std::string y) {\r\n    // Base case: single digit\r\n    int n = std::max(x.size(), y.size());\r\n    if (n == 1) {\r\n        int result = (x[0] - '0') * (y[0] - '0');\r\n        return std::to_string(result);\r\n    }\r\n    \r\n    // Make lengths equal by padding with zeros\r\n    while (x.size() < n) x = \"0\" + x;\r\n    while (y.size() < n) y = \"0\" + y;\r\n    \r\n    // Split in half\r\n    int m = n / 2;\r\n    std::string a = x.substr(0, n - m);  // High part\r\n    std::string b = x.substr(n - m);     // Low part\r\n    std::string c = y.substr(0, n - m);\r\n    std::string d = y.substr(n - m);\r\n    \r\n    // Three recursive calls\r\n    std::string z0 = karatsuba(a, c);\r\n    std::string z1 = karatsuba(b, d);\r\n    std::string z2 = karatsuba(addStrings(a, b), addStrings(c, d));\r\n    \r\n    // z2 - z0 - z1\r\n    std::string middle = subtractStrings(subtractStrings(z2, z0), z1);\r\n    \r\n    // Add appropriate zeros (multiply by 10^m and 10^(2m))\r\n    for (int i = 0; i < 2 * m; i++) z0 += \"0\";\r\n    for (int i = 0; i < m; i++) middle += \"0\";\r\n    \r\n    // Final result\r\n    return addStrings(addStrings(z0, middle), z1);\r\n}\r\n\r\nint main() {\r\n    std::string a, b;\r\n    std::cin >> a >> b;\r\n\r\n    std::cout << karatsuba(a, b) << std::endl;\r\n    return 0;\r\n}"
+  },
+  {
+    "id": "Codeforces-Q-72A",
+    "title": "Q-72A",
+    "code": "Q-72A",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Q-72A.cpp",
+    "lineCount": 15,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    long long a, b;\r\n    cout << \"Enter two integers separated by space: \";\r\n    if (!(cin >> a >> b)) {\r\n        return 0;\r\n    }\r\n    cout << \"Sum: \" << (a + b) << '\\n';\r\n    return 0;\r\n}\r\n\r\n\r\n"
+  },
+  {
+    "id": "Codeforces-Q-72A 1",
+    "title": "Q-72A 1",
+    "code": "Q-72A 1",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Q-72A_1.cpp",
+    "lineCount": 15,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    long long a, b;\r\n    cout << \"Enter two integers separated by space: \";\r\n    if (!(cin >> a >> b)) {\r\n        return 0;\r\n    }\r\n    cout << \"Sum: \" << (a + b) << '\\n';\r\n    return 0;\r\n}\r\n\r\n\r\n"
+  },
+  {
+    "id": "Codeforces-Tram",
+    "title": "Tram",
+    "code": "Tram",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Tram.cpp",
+    "lineCount": 32,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    int n;\r\n    cin >> n;\r\n\r\n    int current = 0;      // Current number of passengers in the tram\r\n    int maxCapacity = 0;  // Maximum passengers at any time\r\n\r\n    for (int i = 0; i < n; i++) {\r\n        int a, b;\r\n        cin >> a >> b;\r\n\r\n        // Passengers exit first\r\n        current -= a;\r\n\r\n        // Passengers enter after exits\r\n        current += b;\r\n\r\n        // Update the maximum capacity needed\r\n        if (current > maxCapacity) {\r\n            maxCapacity = current;\r\n        }\r\n    }\r\n\r\n    // Output the minimum required capacity\r\n    cout << maxCapacity << endl;\r\n\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-Vanya and Fence",
+    "title": "Vanya and Fence",
+    "code": "Vanya and Fence",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "Competitive-Programming/Codeforces/Vanya and Fence.cpp",
+    "lineCount": 17,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    ios::sync_with_stdio(false);\r\n    cin.tie(nullptr);\r\n    int n, h;\r\n    if (!(cin >> n >> h)) return 0;\r\n    int width = 0;\r\n    for (int i = 0; i < n; ++i) {\r\n        int a; cin >> a;\r\n        width += (a > h) ? 2 : 1;\r\n    }\r\n    cout << width << '\\n';\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "prob-127",
+    "title": "Climbing Stairs",
+    "code": "",
+    "contestId": null,
+    "index": "",
+    "category": "LeetCode",
+    "platform": "LeetCode",
+    "url": "https://leetcode.com/problems/climbing-stairs/",
+    "rating": 1000,
+    "tags": [
+      "algorithms",
+      "data structures"
+    ],
+    "relativePath": "leetcode/Easy/climbing_stairs.cpp",
+    "lineCount": 25,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nclass Solution {\r\npublic:\r\n    int climbStairs(int n) {\r\n        if (n <= 2) return n;\r\n\r\n        int prev2 = 1, prev1 = 2;\r\n        for (int i = 3; i <= n; ++i) {\r\n            int curr = prev1 + prev2;\r\n            prev2 = prev1;\r\n            prev1 = curr;\r\n        }\r\n        return prev1;\r\n    }\r\n};\r\n\r\nint main() {\r\n    Solution sol;\r\n    int n = 5;\r\n    cout << \"climbStairs(\" << n << \") = \" << sol.climbStairs(n) << '\\n';\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "prob-128",
+    "title": "Longest Prefix",
+    "code": "",
+    "contestId": null,
+    "index": "",
+    "category": "LeetCode",
+    "platform": "LeetCode",
+    "url": "https://leetcode.com/problems/longest-prefix/",
+    "rating": 1000,
+    "tags": [
+      "algorithms",
+      "data structures"
+    ],
+    "relativePath": "leetcode/Easy/Longest_Prefix.cpp",
+    "lineCount": 61,
+    "codeContent": "#include <iostream>\r\n#include <vector>\r\n#include <string>\r\nusing namespace std;\r\n\r\nclass Solution {\r\npublic:\r\n    string longestCommonPrefix(vector<string>& strs) {\r\n        // Edge case: if array is empty\r\n        if (strs.empty()) {\r\n            return \"\";\r\n        }\r\n        \r\n        // Get the length of the first string (minimum possible prefix length)\r\n        int minLen = strs[0].length();\r\n        \r\n        // Vertical scanning approach: compare characters at each position\r\n        for (int col = 0; col < minLen; col++) {\r\n            char ch = strs[0][col];\r\n            \r\n            // Check if all strings have the same character at position col\r\n            for (int row = 1; row < strs.size(); row++) {\r\n                if (strs[row][col] != ch) {\r\n                    // Mismatch found, return prefix up to this point\r\n                    return strs[0].substr(0, col);\r\n                }\r\n            }\r\n        }\r\n        \r\n        // All characters matched, return the first string (or any string)\r\n        return strs[0];\r\n    }\r\n};\r\n\r\n// Test function\r\nint main() {\r\n    Solution solution;\r\n    \r\n    // Test case 1\r\n    vector<string> strs1 = {\"flower\", \"flow\", \"flight\"};\r\n    cout << \"Test 1: \" << solution.longestCommonPrefix(strs1) << endl;  // Expected: \"fl\"\r\n    \r\n    // Test case 2\r\n    vector<string> strs2 = {\"dog\", \"racecar\", \"car\"};\r\n    cout << \"Test 2: \" << solution.longestCommonPrefix(strs2) << endl;  // Expected: \"\"\r\n    \r\n    // Test case 3\r\n    vector<string> strs3 = {\"a\"};\r\n    cout << \"Test 3: \" << solution.longestCommonPrefix(strs3) << endl;  // Expected: \"a\"\r\n    \r\n    // Test case 4\r\n    vector<string> strs4 = {\"ab\", \"a\"};\r\n    cout << \"Test 4: \" << solution.longestCommonPrefix(strs4) << endl;  // Expected: \"a\"\r\n    \r\n    // Test case 5\r\n    vector<string> strs5 = {\"\", \"b\"};\r\n    cout << \"Test 5: \" << solution.longestCommonPrefix(strs5) << endl;  // Expected: \"\"\r\n    \r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "prob-129",
+    "title": "Palidrome Numbers",
+    "code": "",
+    "contestId": null,
+    "index": "",
+    "category": "LeetCode",
+    "platform": "LeetCode",
+    "url": "https://leetcode.com/problems/palidrome-numbers/",
+    "rating": 1000,
+    "tags": [
+      "algorithms",
+      "data structures"
+    ],
+    "relativePath": "leetcode/Easy/palidrome_numbers.cpp",
+    "lineCount": 37,
+    "codeContent": "#include <iostream>\r\nusing namespace std;\r\n\r\nclass Solution {\r\npublic:\r\n    bool isPalindrome(int x) {\r\n        // Negative numbers are not palindromes\r\n        if (x < 0) return false;\r\n        \r\n        // Numbers ending in 0 are palindromes only if x == 0\r\n        if (x != 0 && x % 10 == 0) return false;\r\n        \r\n        // Reverse the second half of the number\r\n        int reversed = 0;\r\n        while (x > reversed) {\r\n            reversed = reversed * 10 + x % 10;\r\n            x /= 10;\r\n        }\r\n        \r\n        // For even length: x == reversed\r\n        // For odd length: x == reversed / 10 (ignores middle digit)\r\n        return x == reversed || x == reversed / 10;\r\n    }\r\n};\r\n\r\nint main() {\r\n    Solution sol;\r\n    \r\n    // Test cases\r\n    cout << \"121 is palindrome: \" << (sol.isPalindrome(121) ? \"true\" : \"false\") << endl;\r\n    cout << \"-121 is palindrome: \" << (sol.isPalindrome(-121) ? \"true\" : \"false\") << endl;\r\n    cout << \"10 is palindrome: \" << (sol.isPalindrome(10) ? \"true\" : \"false\") << endl;\r\n    cout << \"0 is palindrome: \" << (sol.isPalindrome(0) ? \"true\" : \"false\") << endl;\r\n    cout << \"12321 is palindrome: \" << (sol.isPalindrome(12321) ? \"true\" : \"false\") << endl;\r\n    \r\n    return 0;\r\n}"
+  },
+  {
+    "id": "prob-130",
+    "title": "RomanToInteger",
+    "code": "",
+    "contestId": null,
+    "index": "",
+    "category": "LeetCode",
+    "platform": "LeetCode",
+    "url": "https://leetcode.com/problems/romantointeger/",
+    "rating": 1000,
+    "tags": [
+      "algorithms",
+      "data structures"
+    ],
+    "relativePath": "leetcode/Easy/RomanToInteger.cpp",
+    "lineCount": 28,
+    "codeContent": "#include <iostream>\r\n#include <unordered_map>\r\nusing namespace std;\r\n\r\nint romanToInt(string s) {\r\n    unordered_map<char, int> m = {\r\n        {'I',1},{'V',5},{'X',10},\r\n        {'L',50},{'C',100},{'D',500},{'M',1000}\r\n    };\r\n\r\n    int result = 0;\r\n\r\n    for (int i = 0; i < s.size(); i++) {\r\n        if (i + 1 < s.size() && m[s[i]] < m[s[i + 1]]) {\r\n            result -= m[s[i]];\r\n        } else {\r\n            result += m[s[i]];\r\n        }\r\n    }\r\n\r\n    return result;\r\n}\r\n\r\nint main() {\r\n    string s;\r\n    cin >> s;\r\n    cout << romanToInt(s);\r\n}"
+  },
+  {
+    "id": "prob-131",
+    "title": "Valid Parentheses",
+    "code": "",
+    "contestId": null,
+    "index": "",
+    "category": "LeetCode",
+    "platform": "LeetCode",
+    "url": "https://leetcode.com/problems/valid-parentheses/",
+    "rating": 1000,
+    "tags": [
+      "algorithms",
+      "data structures"
+    ],
+    "relativePath": "leetcode/Easy/Valid_Parentheses.cpp",
+    "lineCount": 36,
+    "codeContent": "#include <iostream>\r\n#include <stack>\r\n#include <string>\r\nusing namespace std;\r\n\r\nclass Solution {\r\npublic:\r\n    bool isValid(string s) {\r\n        stack<char> st;\r\n        for (char ch : s) {\r\n            if (ch == '(' || ch == '{' || ch == '[') {\r\n                st.push(ch);\r\n            } else if (!st.empty()) {\r\n                char top = st.top();\r\n                if ((top == '(' && ch == ')') ||\r\n                    (top == '{' && ch == '}') ||\r\n                    (top == '[' && ch == ']')) {\r\n                    st.pop();\r\n                } else {\r\n                    return false;\r\n                }\r\n            } else {\r\n                return false;\r\n            }\r\n        }\r\n        return st.empty();\r\n    }\r\n};\r\n\r\nint main() {\r\n    Solution sol;\r\n    string s = \"()[]{}\";\r\n    cout << boolalpha << sol.isValid(s) << '\\n';\r\n    return 0;\r\n}\r\n"
+  },
+  {
+    "id": "Codeforces-test",
+    "title": "test",
+    "code": "test",
+    "contestId": null,
+    "index": "",
+    "category": "Codeforces Contests",
+    "platform": "Codeforces",
+    "url": "",
+    "rating": 800,
+    "tags": [
+      "implementation"
+    ],
+    "relativePath": "test.cpp",
+    "lineCount": 12,
+    "codeContent": "#include <iostream>\r\n#include <cmath>\r\nusing namespace std;\r\n\r\nint main() {\r\n    cout << pow (20, 2) << endl;\r\n    cout << sqrt (400) << endl;\r\n    cout << abs(-20) << endl;\r\n    return 0;\r\n}\r\n\r\n"
+  }
+]

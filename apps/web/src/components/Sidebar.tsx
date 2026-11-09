@@ -19,6 +19,7 @@ import {
   Zap,
   Settings,
   BookOpen,
+  Code2,
   Sparkles,
   Search,
 } from 'lucide-react';
@@ -50,6 +51,7 @@ const navGroups: NavGroup[] = [
     title: 'TRAINING & COMPETITION',
     items: [
       { href: '/assignments', label: 'Problem Sets', icon: BookOpen, badge: 'New', badgeColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
+      { href: '/solutions', label: 'Solved Archive', icon: Code2, badge: '132', badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
       { href: '/contests', label: 'Contests', icon: Calendar, badge: '4' },
       { href: '/analytics', label: 'AI Analytics', icon: BarChart3 },
     ],
