@@ -27,8 +27,8 @@ const nextConfig = {
             value: 'on',
           },
           {
-            key: 'X-Frame-Options',
-            value: 'SAMEORIGIN',
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
           },
           {
             key: 'X-Content-Type-Options',

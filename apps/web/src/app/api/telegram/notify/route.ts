@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { serverStore, sendTelegramNotification } from '@/lib/server-store';
+import { escapeHtml, parseIdList } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,12 +13,18 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const type = body.type || 'test';
 
+    await serverStore.syncFromSupabase();
+
     if (type === 'test') {
       const settings = serverStore.getSettings();
-      const allowedAdminIds = (settings.telegramAdminIds || process.env.TELEGRAM_ADMIN_IDS || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const botConfig = await serverStore.getBotConfig();
+      const allowedAdminIds = Array.from(
+        new Set([
+          ...parseIdList(settings.telegramAdminIds),
+          ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+          ...(botConfig.adminIds || []),
+        ])
+      );
 
       const customChatId = body.chatId ? String(body.chatId).trim() : undefined;
       if (customChatId && allowedAdminIds.length > 0 && !allowedAdminIds.includes(customChatId)) {
@@ -28,15 +35,13 @@ export async function POST(req: Request) {
       }
 
       const rawMsg = typeof body.message === 'string' ? body.message.slice(0, 500) : null;
-      const testMsg =
-        rawMsg ||
-        `🔔 *Codeforces Classroom Hub — Live Test Alert*
-
-Status: *Active & Connected* ✅
-Teacher: *${settings.teacherName}* (@${settings.teacherHandle})
-System Time: \`${new Date().toISOString()}\`
-
-Classroom telemetry and contest reminders are operational! 🚀`;
+      const testMsg = rawMsg
+        ? escapeHtml(rawMsg)
+        : `🔔 <b>Codeforces Classroom Hub — Live Test Alert</b>\n\n` +
+          `Status: <b>Active &amp; Connected</b> ✅\n` +
+          `Teacher: <b>${escapeHtml(settings.teacherName)}</b> (@${escapeHtml(settings.teacherHandle)})\n` +
+          `System Time: <code>${escapeHtml(new Date().toISOString())}</code>\n\n` +
+          `Classroom telemetry and contest reminders are operational! 🚀`;
 
       const result = await sendTelegramNotification(testMsg, customChatId);
       if (!result.success) {
@@ -52,10 +57,15 @@ Classroom telemetry and contest reminders are operational! 🚀`;
     }
 
     if (type === 'contest_check') {
-      const result = await serverStore.checkContestAlerts();
+      const [contestAlerts, ratingDigests] = await Promise.all([
+        serverStore.checkContestAlerts(),
+        serverStore.checkPostContestDigests(),
+      ]);
       return NextResponse.json({
         success: true,
-        ...result,
+        alerted: contestAlerts.alerted,
+        skipped: contestAlerts.skipped,
+        ratingDigests,
       });
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { serverStore, type AppSettings } from '@/lib/server-store';
+import { parseIdList } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,8 +31,17 @@ export async function GET(req: Request) {
 
   try {
     const rawSettings = serverStore.getSettings();
+    const botConfig = await serverStore.getBotConfig();
+    const mergedAdminIds = Array.from(
+      new Set([
+        ...parseIdList(rawSettings.telegramAdminIds),
+        ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+        ...(botConfig.adminIds || []),
+      ])
+    ).join(', ');
+
     return NextResponse.json({
-      settings: publicSettings(rawSettings),
+      settings: publicSettings({ ...rawSettings, telegramAdminIds: mergedAdminIds }),
       health: publicHealth(),
     });
   } catch (err: any) {
@@ -63,6 +73,10 @@ export async function POST(req: Request) {
       if (typeof updates[key] !== 'string' || !updates[key].trim()) {
         delete updates[key];
       }
+    }
+
+    if (typeof updates.telegramAdminIds === 'string') {
+      await serverStore.saveBotConfig({ adminIds: parseIdList(updates.telegramAdminIds) });
     }
 
     const updated = serverStore.updateSettings(updates);

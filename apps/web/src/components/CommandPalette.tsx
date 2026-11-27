@@ -11,14 +11,14 @@ import {
   Calendar,
   BarChart3,
   BookOpen,
+  Code2,
   Sparkles,
   Bot,
   Settings,
   Link2,
   ExternalLink,
   Printer,
-  X,
-  Command,
+  BrainCircuit,
 } from 'lucide-react';
 
 interface PaletteAction {
@@ -41,13 +41,15 @@ export function CommandPalette() {
   const actions: PaletteAction[] = [
     { id: 'dash', title: 'Dashboard & Telemetry', category: 'Navigation', icon: LayoutDashboard, href: '/' },
     { id: 'students', title: 'Students Roster', category: 'Navigation', icon: Users, href: '/students' },
+    { id: 'ai_coach', title: 'AI Coach & Weak Topic Diagnostics', category: 'Navigation', icon: BrainCircuit, href: '/analytics' },
+    { id: 'solutions', title: 'Solved Archive & Code Vault', category: 'Navigation', icon: Code2, href: '/solutions' },
     { id: 'assignments', title: 'Problem Sets & Homework', category: 'Navigation', icon: BookOpen, href: '/assignments' },
     { id: 'leaderboard', title: 'Classroom Leaderboard', category: 'Navigation', icon: Trophy, href: '/leaderboard' },
     { id: 'contests', title: 'Codeforces Contests Schedule', category: 'Navigation', icon: Calendar, href: '/contests' },
-    { id: 'analytics', title: 'AI Analytics & Weak Topics', category: 'Navigation', icon: BarChart3, href: '/analytics' },
+    { id: 'analytics', title: 'Classroom Analytics Overview', category: 'Navigation', icon: BarChart3, href: '/analytics' },
     { id: 'classes', title: 'Classrooms Management', category: 'Navigation', icon: GraduationCap, href: '/classes' },
-    { id: 'join', title: '1-Click Student Join Portal', category: 'Navigation', icon: Link2, href: '/join' },
-    { id: 'showcase', title: 'Product Tour & SaaS Pricing', category: 'Navigation', icon: Sparkles, href: '/showcase' },
+    { id: 'join', title: 'Student Join Portal', category: 'Navigation', icon: Link2, href: '/join' },
+    { id: 'showcase', title: 'Product Tour', category: 'Navigation', icon: Sparkles, href: '/showcase' },
     { id: 'telegram', title: 'Telegram Bot Cockpit', category: 'Navigation', icon: Bot, href: '/telegram' },
     { id: 'settings', title: 'System & Bot Settings', category: 'Navigation', icon: Settings, href: '/settings' },
     {
@@ -56,7 +58,7 @@ export function CommandPalette() {
       category: 'Actions',
       icon: Printer,
       action: () => window.print(),
-      shortcut: 'Ctrl+P',
+      shortcut: '⌘P',
     },
     {
       id: 'bot_ext',
@@ -67,21 +69,22 @@ export function CommandPalette() {
     },
     {
       id: 'coach_ext',
-      title: 'View Coach Abubakr on Codeforces',
+      title: 'View Coach @AbubakrJ on Codeforces',
       category: 'External',
       icon: ExternalLink,
       action: () => window.open('https://codeforces.com/profile/AbubakrJ', '_blank'),
     },
   ];
 
-  const filtered = actions.filter((a) =>
-    a.title.toLowerCase().includes(query.toLowerCase()) ||
-    a.category.toLowerCase().includes(query.toLowerCase())
+  const filtered = actions.filter(
+    (a) =>
+      a.title.toLowerCase().includes(query.toLowerCase()) ||
+      a.category.toLowerCase().includes(query.toLowerCase())
   );
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((prev) => !prev);
       } else if (e.key === 'Escape' && open) {
@@ -97,7 +100,9 @@ export function CommandPalette() {
     if (open) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
     }
   }, [open]);
 
@@ -127,14 +132,25 @@ export function CommandPalette() {
 
   if (!open) return null;
 
+  // Instantaneous 0ms open/close — keyboard-initiated actions must never animate
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/75 backdrop-blur-md print:hidden">
-      <div className="w-full max-w-lg rounded-2xl glass-panel border border-white/15 bg-zinc-950/95 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Search Input Bar */}
+    <div
+      onClick={() => setOpen(false)}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-24 px-4 bg-black/60 backdrop-blur-sm print:hidden"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Spotlight Command Palette"
+        className="w-full max-w-lg rounded-[20px] glass-panel-elevated border border-white/[0.14] border-t-white/[0.22] overflow-hidden"
+      >
+        {/* Spotlight Search Input */}
         <div className="flex items-center px-4 py-3.5 border-b border-white/[0.08] gap-3">
           <Search className="w-4 h-4 text-zinc-400 shrink-0" />
           <input
             ref={inputRef}
+            autoFocus
             type="text"
             value={query}
             onChange={(e) => {
@@ -142,19 +158,19 @@ export function CommandPalette() {
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDownInInput}
-            placeholder="Search pages, problem sets, or actions..."
+            placeholder="Jump to page, AI Coach, solutions, or action..."
             className="w-full bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] bg-white/[0.06] border border-white/10 text-zinc-400 font-mono">
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-[10px] bg-white/[0.06] border border-white/[0.1] text-zinc-400 font-mono">
             ESC
           </kbd>
         </div>
 
         {/* Results List */}
-        <div className="max-h-80 overflow-y-auto p-2 space-y-1 custom-scrollbar">
+        <div className="max-h-80 overflow-y-auto p-2 space-y-0.5 custom-scrollbar">
           {filtered.length === 0 ? (
-            <div className="py-8 text-center text-xs text-zinc-500">
-              No results found for "{query}".
+            <div className="py-10 text-center text-xs text-zinc-500">
+              No matching commands for &ldquo;{query}&rdquo;.
             </div>
           ) : (
             filtered.map((action, idx) => {
@@ -166,18 +182,18 @@ export function CommandPalette() {
                   type="button"
                   onClick={() => execute(action)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition select-none ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[12px] text-left text-[13px] select-none transition-colors duration-100 ${
                     isSelected
-                      ? 'bg-blue-600/20 text-blue-200 border border-blue-500/30'
+                      ? 'bg-blue-600/20 text-white border border-blue-500/30'
                       : 'text-zinc-300 hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
-                  <div className="flex items-center gap-3 truncate">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      className={`w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 ${
                         isSelected
-                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                          : 'bg-white/[0.05] text-zinc-400'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-white/[0.05] text-zinc-400 border border-white/[0.06]'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -185,12 +201,12 @@ export function CommandPalette() {
                     <span className="font-medium truncate">{action.title}</span>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] text-zinc-500 font-mono uppercase tracking-wider">
+                  <div className="flex items-center gap-2 shrink-0 ml-3">
+                    <span className="caption-label text-[10px] text-zinc-500">
                       {action.category}
                     </span>
                     {action.shortcut && (
-                      <kbd className="px-1.5 py-0.5 rounded text-[10px] bg-white/[0.06] border border-white/10 text-zinc-400 font-mono">
+                      <kbd className="px-1.5 py-0.5 rounded-[6px] text-[10px] bg-white/[0.06] border border-white/[0.1] text-zinc-300 font-mono">
                         {action.shortcut}
                       </kbd>
                     )}
@@ -201,14 +217,14 @@ export function CommandPalette() {
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-4 py-2 border-t border-white/[0.06] bg-black/40 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
+        {/* Restraint Status Footer */}
+        <div className="px-4 py-2 border-t border-white/[0.07] bg-black/25 flex items-center justify-between text-[11px] text-zinc-500 tabular-nums">
           <div className="flex items-center gap-2">
             <span>↑↓ Navigate</span>
-            <span>&bull;</span>
-            <span>↵ Select</span>
+            <span>&middot;</span>
+            <span>↵ Open</span>
           </div>
-          <span>Codeforces Classroom Hub</span>
+          <span>{filtered.length} commands</span>
         </div>
       </div>
     </div>

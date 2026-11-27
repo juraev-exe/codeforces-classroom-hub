@@ -40,6 +40,7 @@ export type Database = {
       students: {
         Row: {
           active: boolean | null
+          age: number | null
           class_id: string | null
           class_name: string | null
           codeforces_handle: string
@@ -47,13 +48,19 @@ export type Database = {
           created_at: string
           group: string | null
           id: string
+          last_potd_date: string | null
           name: string
+          notify_enabled: boolean | null
+          potd_streak: number | null
           stats: Json | null
           submissions: Json | null
+          telegram_chat_id: string | null
+          telegram_username: string | null
           updated_at: string
         }
         Insert: {
           active?: boolean | null
+          age?: number | null
           class_id?: string | null
           class_name?: string | null
           codeforces_handle: string
@@ -61,13 +68,19 @@ export type Database = {
           created_at?: string
           group?: string | null
           id: string
+          last_potd_date?: string | null
           name: string
+          notify_enabled?: boolean | null
+          potd_streak?: number | null
           stats?: Json | null
           submissions?: Json | null
+          telegram_chat_id?: string | null
+          telegram_username?: string | null
           updated_at?: string
         }
         Update: {
           active?: boolean | null
+          age?: number | null
           class_id?: string | null
           class_name?: string | null
           codeforces_handle?: string
@@ -75,10 +88,33 @@ export type Database = {
           created_at?: string
           group?: string | null
           id?: string
+          last_potd_date?: string | null
           name?: string
+          notify_enabled?: boolean | null
+          potd_streak?: number | null
           stats?: Json | null
           submissions?: Json | null
+          telegram_chat_id?: string | null
+          telegram_username?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      telegram_state: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
         }
         Relationships: []
       }

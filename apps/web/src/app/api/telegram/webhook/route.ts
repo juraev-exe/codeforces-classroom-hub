@@ -1,80 +1,159 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
-import { serverStore, fetchCF, type RegistrationSession } from '@/lib/server-store';
+import { serverStore, fetchCF, type RegistrationSession, type StudentData } from '@/lib/server-store';
+import { diagnoseStudentSync } from '@/lib/ai-coach/ai-coach.service';
+import {
+  answerCallbackQuery,
+  BOT_COMMANDS,
+  buildProblemHint,
+  buildStudentProgressData,
+  callClassroomAI,
+  escapeHtml,
+  getBotToken,
+  getDailyPotd,
+  getTashkentDateParts,
+  getWebUrl,
+  isTeacherUser,
+  normalizeProblemCode,
+  parseIdList,
+  sendHtmlMessage,
+  telegramApi,
+  webButton,
+} from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
-function getBotToken(): string {
-  try {
-    const s = serverStore.getSettings();
-    if (s.telegramBotToken) return s.telegramBotToken;
-  } catch {}
-  return process.env.TELEGRAM_BOT_TOKEN || '';
+function sessionKeyFor(chatId: number | string, fromId: string, isGroupChat: boolean): string {
+  return isGroupChat && fromId ? `${chatId}:${fromId}` : String(chatId);
 }
 
-const WEB_URL = (process.env.WEB_URL || 'https://codeforces-classroom-hub.vercel.app').replace(/\/+$/, '');
-
-async function sendTelegramMessage(chatId: number | string, text: string, extra: any = {}) {
+async function buildAIClassroomContext(): Promise<string> {
+  const students = serverStore.getStudents();
+  const leaderboard = serverStore.getLeaderboard();
+  const settings = serverStore.getSettings();
+  let contests: any[] = [];
   try {
-    const token = getBotToken();
-    if (!token) {
-      console.error('Telegram bot token is not configured.');
-      return;
+    contests = await serverStore.getUpcomingContests();
+  } catch {}
+  const analytics = serverStore.getAnalytics();
+
+  return `You are the dedicated AI Teaching & Development Assistant for Codeforces Classroom Hub, working with Coach ${settings.teacherName || 'Abubakr Juraev'} (@${settings.teacherHandle || 'AbubakrJ'}).
+Classroom telemetry:
+- Total Students Enrolled: ${students.length}
+- Students: ${students.map((s) => `@${s.codeforcesHandle} (${s.name}, Rating: ${s.stats?.rating || 0}, Solved: ${s.stats?.solvedCount || 0})`).join(', ')}
+- Top Ranked: ${leaderboard.slice(0, 3).map((l) => `#${l.rank} ${l.name} (@${l.handle}, ${l.rating})`).join(', ')}
+- Next Upcoming Contests: ${contests.slice(0, 3).map((c) => c.name).join('; ')}
+- Classroom Solved Problems: ${analytics.totalSolvedProblems}
+- Classroom Average Rating: ${analytics.averageRating}
+
+Instructions:
+1. Help solve competitive programming problems (C++, Python, algorithms, math, data structures).
+2. Provide curriculum advice, contest prep drills, and topic recommendations.
+3. Keep replies concise, clear, and plain text (no markdown symbols needed).`;
+}
+
+function deterministicAIFallback(prompt: string, webUrl: string): string {
+  const q = prompt.toLowerCase();
+
+  if (q.includes('top') || q.includes('best') || q.includes('winner') || q.includes('highest')) {
+    const lb = serverStore.getLeaderboard();
+    if (lb.length === 0) {
+      return 'No students are registered yet. Enroll using <code>/join &lt;handle&gt;</code>.';
     }
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'Markdown',
-        disable_web_page_preview: false,
-        ...extra,
-      }),
-    });
-  } catch (err) {
-    console.error('sendTelegramMessage error:', err);
+    const top = lb[0];
+    return (
+      `🏆 <b>Top Student in Classroom:</b>\n\n` +
+      `🥇 <b>${escapeHtml(top.name)}</b> (@${escapeHtml(top.handle)})\n` +
+      `⭐ Rating: <b>${top.rating}</b> (${escapeHtml(top.rankTitle)})\n` +
+      `✅ Problems Solved: <b>${top.solvedCount}</b>\n\n` +
+      `🌐 <a href="${escapeHtml(webUrl)}/leaderboard">View Leaderboard</a>`
+    );
   }
-}
 
-async function answerCallbackQuery(callbackQueryId: string, text?: string) {
-  try {
-    const token = getBotToken();
-    if (!token) {
-      console.error('Telegram bot token is not configured.');
-      return;
+  if (q.includes('how many') || q.includes('total students') || q.includes('roster')) {
+    const students = serverStore.getStudents();
+    return (
+      `👥 <b>Classroom Status:</b> You currently have <b>${students.length}</b> student(s) enrolled.\n\n` +
+      `🌐 <a href="${escapeHtml(webUrl)}/students">View Roster</a>`
+    );
+  }
+
+  if (q.includes('weak') || q.includes('practice') || q.includes('study') || q.includes('recommend')) {
+    const analytics = serverStore.getAnalytics();
+    const weak = analytics.weakTopics || [];
+    let msg = `💡 <b>AI Practice &amp; Study Recommendations:</b>\n\n`;
+    if (weak.length > 0) {
+      msg += `🎯 <b>Topics needing reinforcement:</b>\n`;
+      weak.slice(0, 3).forEach((w: any) => {
+        msg += `• <b>${escapeHtml(w.topic)}</b> (${w.successRate}% pass rate across ${w.totalAttempts} attempts)\n`;
+      });
+    } else {
+      msg +=
+        `• Focus on <b>Dynamic Programming (1D &amp; knapsack)</b>\n` +
+        `• Practice <b>Binary Search on Answer</b>\n` +
+        `• Drill <b>Graph BFS/DFS shortest paths</b>\n`;
     }
-    await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        callback_query_id: callbackQueryId,
-        text,
-      }),
-    });
-  } catch {}
+    msg += `\n📊 <a href="${escapeHtml(webUrl)}/analytics">View AI Insights on Dashboard</a>`;
+    return msg;
+  }
+
+  if (q.includes('dp') || q.includes('dynamic programming')) {
+    return (
+      `💡 <b>Dynamic Programming Quick Guide</b>\n\n` +
+      `1. <b>Define State:</b> What does <code>dp[i]</code> represent?\n` +
+      `2. <b>Find Transition:</b> How does <code>dp[i]</code> build from smaller states?\n` +
+      `3. <b>Base Case:</b> Set boundary values like <code>dp[0] = 0</code>.\n` +
+      `4. <b>Order:</b> Compute dependencies before dependents.\n\n` +
+      `Starter drills: CF 706B, CF 189A, CF 455A (try <code>/hint 189A</code>).`
+    );
+  }
+
+  if (q.includes('segment tree') || q.includes('segtree')) {
+    return (
+      `🌲 <b>Segment Tree Quick Reference (C++)</b>\n\n` +
+      `• Query: <code>O(log N)</code> | Point Update: <code>O(log N)</code> | Memory: <code>4 * N</code>\n\n` +
+      `Use Segment Tree for min/max/gcd range queries or lazy propagation. For prefix sums + point updates, a <b>Fenwick Tree (BIT)</b> is simpler and faster.`
+    );
+  }
+
+  return (
+    `🤖 <b>Classroom AI Assistant</b>\n\n` +
+    `Ask me things like:\n` +
+    `• <i>"Who is leading the class?"</i>\n` +
+    `• <i>"What topics should students practice next?"</i>\n` +
+    `• <i>"Explain segment tree or dynamic programming"</i>\n\n` +
+    `💡 Use <code>/hint 1352C</code> for step-by-step problem hints or <code>/me</code> for personal ZPD drills.`
+  );
 }
 
-async function sendLeaderboardMsg(chatId: number | string) {
+async function sendLeaderboardMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const leaderboard = serverStore.getLeaderboard();
   if (leaderboard.length === 0) {
-    await sendTelegramMessage(chatId, `ℹ️ Leaderboard is currently empty.`);
+    await sendHtmlMessage(chatId, `ℹ️ Leaderboard is currently empty.`);
     return;
   }
-  let msg = `🏆 *Classroom Standings & Leaderboard*\n\n`;
+  let msg = `🏆 <b>Classroom Standings &amp; Leaderboard</b>\n\n`;
   leaderboard.slice(0, 10).forEach((entry) => {
-    const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
-    msg += `${medal} *${entry.name}* (@${entry.handle})\n   ⭐ Rating: *${entry.rating}* (${entry.rankTitle}) | Solved: ${entry.solvedCount}\n\n`;
+    const medal =
+      entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
+    const delta = entry.recentRatingChange
+      ? ` (${entry.recentRatingChange > 0 ? '+' : ''}${entry.recentRatingChange})`
+      : '';
+    msg +=
+      `${medal} <b>${escapeHtml(entry.name)}</b> (<code>@${escapeHtml(entry.handle)}</code>)\n` +
+      `   ⭐ Rating: <b>${entry.rating}</b>${escapeHtml(delta)} (${escapeHtml(entry.rankTitle)}) | Solved: ${entry.solvedCount}\n\n`;
   });
-  msg += `🌐 [View Full Leaderboard](${WEB_URL}/leaderboard)`;
-  await sendTelegramMessage(chatId, msg, {
+  msg += `🌐 <a href="${escapeHtml(webUrl)}/leaderboard">View Full Leaderboard</a>`;
+
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
           { text: '⚡ Next Contest', callback_data: 'cb_next' },
           { text: '👥 Students Roster', callback_data: 'cb_students' },
         ],
-        [{ text: '🌐 Open Web Leaderboard ↗️', url: `${WEB_URL}/leaderboard` }],
+        [webButton('🌐 Open Web Leaderboard ↗️', `${webUrl}/leaderboard`, !isGroupChat)],
       ],
     },
   });
@@ -83,7 +162,7 @@ async function sendLeaderboardMsg(chatId: number | string) {
 async function sendNextContestMsg(chatId: number | string) {
   const contests = await serverStore.getUpcomingContests();
   if (contests.length === 0) {
-    await sendTelegramMessage(chatId, `ℹ️ No upcoming contests found on Codeforces.`);
+    await sendHtmlMessage(chatId, `ℹ️ No upcoming contests found on Codeforces right now.`);
     return;
   }
   const nextContest = contests[0];
@@ -94,39 +173,40 @@ async function sendNextContestMsg(chatId: number | string) {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const hoursLeft = Math.max(0, Math.floor(nextContest.relativeTimeSeconds / -3600));
-  const minutesLeft = Math.max(0, Math.floor((nextContest.relativeTimeSeconds / -60) % 60));
+  const totalMins = Math.max(0, Math.floor(-nextContest.relativeTimeSeconds / 60));
+  const hoursLeft = Math.floor(totalMins / 60);
+  const minutesLeft = totalMins % 60;
+  const regUrl = `https://codeforces.com/contestRegistration/${nextContest.codeforcesContestId}`;
 
   const msg =
-    `⚡ *Next Codeforces Contest Alert*\n\n` +
-    `🏆 *${nextContest.name}*\n` +
-    `⏰ *Start Time:* ${date}\n` +
-    `⏳ *Countdown:* In *${hoursLeft}h ${minutesLeft}m*!\n` +
-    `⏱ *Duration:* ${Math.round(nextContest.durationSeconds / 3600)} hours\n\n` +
-    `🔗 [Register on Codeforces](https://codeforces.com/contestRegistration/${nextContest.codeforcesContestId})`;
+    `⚡ <b>Next Codeforces Contest Alert</b>\n\n` +
+    `🏆 <b>${escapeHtml(nextContest.name)}</b>\n` +
+    `⏰ <b>Start Time:</b> ${escapeHtml(date)}\n` +
+    `⏳ <b>Countdown:</b> In <b>${hoursLeft}h ${minutesLeft}m</b>!\n` +
+    `⏱ <b>Duration:</b> ${Math.round(nextContest.durationSeconds / 3600)} hour(s)\n\n` +
+    `🔗 <a href="${escapeHtml(regUrl)}">Register on Codeforces</a>`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
           { text: '📅 All Contests', callback_data: 'cb_contests' },
           { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
         ],
-        [
-          { text: '🔗 Register on Codeforces ↗️', url: `https://codeforces.com/contestRegistration/${nextContest.codeforcesContestId}` },
-        ],
+        [{ text: '🔗 Register on Codeforces ↗️', url: regUrl }],
       ],
     },
   });
 }
 
-async function sendContestsMsg(chatId: number | string) {
+async function sendContestsMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const contests = await serverStore.getUpcomingContests();
   if (contests.length === 0) {
-    await sendTelegramMessage(chatId, `ℹ️ No upcoming Codeforces rounds detected at the moment.`);
+    await sendHtmlMessage(chatId, `ℹ️ No upcoming Codeforces rounds detected at the moment.`);
     return;
   }
-  let msg = `📅 *Upcoming Codeforces Contests Schedule*\n\n`;
+  let msg = `📅 <b>Upcoming Codeforces Contests Schedule</b>\n\n`;
   contests.slice(0, 5).forEach((c, idx) => {
     const date = new Date(c.startTime).toLocaleString('en-US', {
       month: 'short',
@@ -135,185 +215,480 @@ async function sendContestsMsg(chatId: number | string) {
       minute: '2-digit',
       timeZoneName: 'short',
     });
-    const hoursLeft = Math.max(0, Math.floor(c.relativeTimeSeconds / -3600));
-    msg += `${idx + 1}. *${c.name}*\n   ⏰ Start: ${date} (in ~${hoursLeft}h)\n   ⏱ Duration: ${Math.round(c.durationSeconds / 3600)}h\n\n`;
+    const hoursLeft = Math.max(0, Math.floor(-c.relativeTimeSeconds / 3600));
+    msg +=
+      `${idx + 1}. <b>${escapeHtml(c.name)}</b>\n` +
+      `   ⏰ Start: ${escapeHtml(date)} (in ~${hoursLeft}h)\n` +
+      `   ⏱ Duration: ${Math.round(c.durationSeconds / 3600)}h\n\n`;
   });
-  msg += `🌐 [Register & View Schedule](${WEB_URL}/contests)`;
-  await sendTelegramMessage(chatId, msg, {
+  msg += `🌐 <a href="${escapeHtml(webUrl)}/contests">Register &amp; View Schedule</a>`;
+
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [{ text: '⚡ Nearest Contest', callback_data: 'cb_next' }],
-        [{ text: '🌐 View On Dashboard ↗️', url: `${WEB_URL}/contests` }],
+        [webButton('🌐 View On Dashboard ↗️', `${webUrl}/contests`, !isGroupChat)],
       ],
     },
   });
 }
 
-async function sendStudentsMsg(chatId: number | string) {
+async function sendStudentsMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const students = serverStore.getStudents();
   if (students.length === 0) {
-    await sendTelegramMessage(chatId, `ℹ️ No students registered in the classroom yet.\n\nSend \`/join <cf_handle>\` to enroll!`);
+    await sendHtmlMessage(
+      chatId,
+      `ℹ️ No students registered in the classroom yet.\n\nSend <code>/join &lt;cf_handle&gt;</code> to enroll!`
+    );
     return;
   }
-  let msg = `👥 *Enrolled Classroom Students (${students.length})*\n\n`;
-  students.forEach((s, idx) => {
+  let msg = `👥 <b>Enrolled Classroom Students (${students.length})</b>\n\n`;
+  students.slice(0, 25).forEach((s, idx) => {
     const rating = s.stats?.rating || 'Unrated';
     const rank = s.stats?.rank || 'unrated';
     const solved = s.stats?.solvedCount || 0;
-    msg += `${idx + 1}. *${s.name}* (@${s.codeforcesHandle})\n   ⭐ Rating: ${rating} (${rank}) | Solved: ${solved}\n\n`;
+    msg +=
+      `${idx + 1}. <b>${escapeHtml(s.name)}</b> (<code>@${escapeHtml(s.codeforcesHandle)}</code>)\n` +
+      `   ⭐ Rating: ${escapeHtml(rating)} (${escapeHtml(rank)}) | Solved: ${solved}\n\n`;
   });
-  msg += `🌐 [View Roster on Dashboard](${WEB_URL}/students)`;
-  await sendTelegramMessage(chatId, msg, {
+  msg += `🌐 <a href="${escapeHtml(webUrl)}/students">View Roster on Dashboard</a>`;
+
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
           { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
           { text: '➕ How to Join', callback_data: 'cb_join' },
         ],
-        [{ text: '🌐 View Student Profiles ↗️', url: `${WEB_URL}/students` }],
+        [webButton('🌐 View Student Profiles ↗️', `${webUrl}/students`, !isGroupChat)],
       ],
     },
   });
 }
 
-async function sendCoachProfileMsg(chatId: number | string) {
+async function sendCoachProfileMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const data = await serverStore.getTeacherDashboard();
   const t = data.teacher;
   const msg =
-    `👨‍🏫 *Teacher & Coach Profile: ${t.name}* (@${t.handle})\n` +
-    `_${t.title || 'Lead Algorithms & CP Coach'}_\n\n` +
-    `⭐ *Codeforces Rating:* ${t.rating} (${t.rank})\n` +
-    `🏆 *Max Rating:* ${t.maxRating} (${t.maxRank})\n` +
-    `🎯 *Problems Solved:* ${t.totalSolved}\n` +
-    `📊 *Contests Attended:* ${t.totalContests}\n\n` +
-    (t.acmp?.id ? `🏅 *ACMP.ru Rating:* ${t.acmp.rating} (Solved: ${t.acmp.solvedCount})\n\n` : '') +
-    `🌐 [View Web Dashboard](${WEB_URL})`;
+    `👨‍🏫 <b>Teacher &amp; Coach Profile: ${escapeHtml(t.name)}</b> (<code>@${escapeHtml(t.handle)}</code>)\n` +
+    `<i>${escapeHtml(t.title || 'Lead Algorithms & CP Coach')}</i>\n\n` +
+    `⭐ <b>Codeforces Rating:</b> ${t.rating} (${escapeHtml(t.rank)})\n` +
+    `🏆 <b>Max Rating:</b> ${t.maxRating} (${escapeHtml(t.maxRank)})\n` +
+    `🎯 <b>Problems Solved:</b> ${t.totalSolved}\n` +
+    `📊 <b>Contests Attended:</b> ${t.totalContests}\n\n` +
+    (t.acmp?.id
+      ? `🏅 <b>ACMP.ru Rating:</b> ${t.acmp.rating} (Solved: ${t.acmp.solvedCount})\n\n`
+      : '') +
+    `🌐 <a href="${escapeHtml(webUrl)}">View Web Dashboard</a>`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
           { text: '👥 Classroom Roster', callback_data: 'cb_students' },
           { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
         ],
-        [{ text: '🌐 Open Coach Profile ↗️', url: `${WEB_URL}` }],
+        [webButton('🌐 Open Coach Profile ↗️', webUrl, !isGroupChat)],
       ],
     },
   });
 }
 
-async function sendClassOverviewMsg(chatId: number | string) {
+async function sendClassOverviewMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const summary = serverStore.getAnalytics();
   const msg =
-    `🏫 *Classroom Analytics Overview*\n\n` +
-    `👥 *Total Students:* ${summary.totalStudents} (${summary.activeStudents} active)\n` +
-    `📈 *Average Rating:* ${summary.averageRating}\n` +
-    `🎯 *Median Rating:* ${summary.medianRating}\n` +
-    `🌟 *Highest Rating:* ${summary.highestRating}\n` +
-    `📉 *Lowest Rating:* ${summary.lowestRating}\n` +
-    `✅ *Total Solved Problems:* ${summary.totalSolvedProblems}\n` +
-    `📊 *Avg Solved Per Student:* ${summary.averageSolvedProblems}\n` +
-    `🏆 *Total Contests Attended:* ${summary.totalContestsParticipated}\n\n` +
-    `🌐 [View Live Analytics](${WEB_URL}/analytics)`;
+    `🏫 <b>Classroom Analytics Overview</b>\n\n` +
+    `👥 <b>Total Students:</b> ${summary.totalStudents} (${summary.activeStudents} active)\n` +
+    `📈 <b>Average Rating:</b> ${summary.averageRating}\n` +
+    `🎯 <b>Median Rating:</b> ${summary.medianRating}\n` +
+    `🌟 <b>Highest Rating:</b> ${summary.highestRating}\n` +
+    `📉 <b>Lowest Rating:</b> ${summary.lowestRating}\n` +
+    `✅ <b>Total Solved Problems:</b> ${summary.totalSolvedProblems}\n` +
+    `📊 <b>Avg Solved Per Student:</b> ${summary.averageSolvedProblems}\n` +
+    `🏆 <b>Total Contests Attended:</b> ${summary.totalContestsParticipated}\n\n` +
+    `🌐 <a href="${escapeHtml(webUrl)}/analytics">View Live Analytics</a>`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
           { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
           { text: '👥 Students', callback_data: 'cb_students' },
         ],
-        [{ text: '🌐 Open Live Analytics ↗️', url: `${WEB_URL}/analytics` }],
+        [webButton('🌐 Open Live Analytics ↗️', `${webUrl}/analytics`, !isGroupChat)],
       ],
     },
   });
 }
 
-async function sendPotdMsg(chatId: number | string) {
+async function sendPotdMsg(chatId: number | string, isGroupChat: boolean) {
   const settings = serverStore.getSettings();
-  const target = settings.potdRatingTarget || 'all';
-
-  const ALL_POTD = [
-    // 800 - 1200
-    { contestId: 467, index: 'A', name: 'George and Accommodation', rating: 800, tags: ['implementation'] },
-    { contestId: 580, index: 'A', name: 'Kefa and First Steps', rating: 900, tags: ['dp', 'implementation'] },
-    { contestId: 706, index: 'B', name: 'Interesting drink', rating: 1100, tags: ['binary search', 'dp', 'sortings'] },
-    { contestId: 158, index: 'B', name: 'Taxi', rating: 1100, tags: ['greedy', 'special problem'] },
-    { contestId: 1352, index: 'C', name: 'K-th Not Divisible by n', rating: 1200, tags: ['binary search', 'math'] },
-    // 1200 - 1600
-    { contestId: 189, index: 'A', name: 'Cut Ribbon', rating: 1300, tags: ['dp'] },
-    { contestId: 455, index: 'A', name: 'Boredom', rating: 1500, tags: ['dp'] },
-    { contestId: 1360, index: 'E', name: 'Polygon', rating: 1300, tags: ['greedy', 'implementation'] },
-    { contestId: 479, index: 'C', name: 'Exams', rating: 1400, tags: ['greedy', 'sortings'] },
-    { contestId: 1365, index: 'C', name: 'Rotation Matching', rating: 1400, tags: ['constructive algorithms'] },
-    // 1600 - 2000
-    { contestId: 1365, index: 'D', name: 'Solve The Maze', rating: 1700, tags: ['dfs and similar', 'graphs'] },
-    { contestId: 1389, index: 'B', name: 'Array Walk', rating: 1600, tags: ['dp', 'greedy'] },
-    { contestId: 1195, index: 'D1', name: 'Submarine in the Rybinsk Sea (easy)', rating: 1600, tags: ['combinatorics', 'math'] },
-    { contestId: 1354, index: 'C2', name: 'Not So Simple Polygon Embedding', rating: 1800, tags: ['geometry', 'math'] },
-    { contestId: 1622, index: 'C', name: 'Set or Decrease', rating: 1600, tags: ['binary search', 'greedy'] },
-  ];
-
-  let filtered = ALL_POTD;
-  if (target === '800-1200') {
-    filtered = ALL_POTD.filter((p) => p.rating >= 800 && p.rating <= 1200);
-  } else if (target === '1200-1600') {
-    filtered = ALL_POTD.filter((p) => p.rating > 1200 && p.rating <= 1600);
-  } else if (target === '1600-2000') {
-    filtered = ALL_POTD.filter((p) => p.rating > 1600);
-  }
-
-  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
-  const p = filtered[dayOfYear % filtered.length];
-  const url = `https://codeforces.com/contest/${p.contestId}/problem/${p.index}`;
+  const { dateStr } = getTashkentDateParts();
+  const p = getDailyPotd(settings.potdRatingTarget || 'all', dateStr);
 
   const msg =
-    `💡 *Daily Problem of the Day (POTD)*\n` +
-    `🏫 _${settings.academyName || 'Codeforces Classroom Hub'}_\n\n` +
-    `🎯 *${p.index}. ${p.name}* (Contest #${p.contestId})\n` +
-    `★ *Difficulty Rating:* \`${p.rating}\`\n` +
-    `🏷️ *Topic Tags:* ${p.tags.map((t) => `\`${t}\``).join(', ')}\n\n` +
-    `Solve this problem today to maintain your coding streak! 🚀`;
+    `💡 <b>Daily Problem of the Day (${escapeHtml(dateStr)})</b>\n` +
+    `🏫 <i>${escapeHtml(settings.academyName || 'Codeforces Classroom Hub')}</i>\n\n` +
+    `🎯 <b>${escapeHtml(p.key)} — ${escapeHtml(p.name)}</b>\n` +
+    `★ <b>Difficulty Rating:</b> <code>${p.rating}</code>\n` +
+    `🏷️ <b>Topic Tags:</b> ${p.tags.map((t) => `<code>${escapeHtml(t)}</code>`).join(', ')}\n\n` +
+    `Solve this problem today and tap <b>Verify My Solve</b> to build your daily streak! 🚀`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
-        [{ text: '🚀 Solve on Codeforces ↗️', url }],
         [
+          { text: '🚀 Solve on Codeforces ↗️', url: p.url },
+          {
+            text: '✅ Verify My Solve',
+            callback_data: `cb_potd_verify:${p.contestId}:${p.index}:${dateStr}`,
+          },
+        ],
+        [
+          { text: '💡 Hint 1', callback_data: `cb_hint:${p.key}:1` },
           { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
-          { text: '⚡ Next Contest', callback_data: 'cb_next' },
         ],
       ],
     },
   });
 }
 
-async function startRegistration(chatId: number | string, candidateName?: string) {
-  serverStore.setRegistrationSession(chatId, {
+async function sendHomeworkMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
+  const assignments = serverStore.getAssignments();
+  if (assignments.length === 0) {
+    await sendHtmlMessage(
+      chatId,
+      `ℹ️ No active problem sets assigned yet.\n\n🌐 <a href="${escapeHtml(webUrl)}/assignments">View Hub</a>`
+    );
+    return;
+  }
+
+  let msg = `📚 <b>Classroom Problem Sets &amp; Homework</b>\n\n`;
+  assignments.slice(0, 4).forEach((a, idx) => {
+    const daysLeft = Math.ceil((new Date(a.dueDate).getTime() - Date.now()) / (1000 * 3600 * 24));
+    const dueText = daysLeft < 0 ? '⚠️ Past Due' : `⏰ ${daysLeft}d left`;
+    const probList = a.problems
+      .map((p) => `• <a href="${escapeHtml(p.url)}">${escapeHtml(p.id)} — ${escapeHtml(p.name)}</a>`)
+      .join('\n');
+    msg +=
+      `<b>${idx + 1}. ${escapeHtml(a.title)}</b> (${escapeHtml(dueText)})\n` +
+      `📊 Progress: <b>${a.completionRate}%</b>\n` +
+      `${probList}\n\n`;
+  });
+  msg += `🌐 <a href="${escapeHtml(webUrl)}/assignments">Open Problem Sets Manager</a>`;
+
+  await sendHtmlMessage(chatId, msg, {
+    reply_markup: {
+      inline_keyboard: [
+        [
+          webButton('📚 View Problem Sets ↗️', `${webUrl}/assignments`, !isGroupChat),
+          { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
+        ],
+      ],
+    },
+  });
+}
+
+async function sendProgressMsg(
+  chatId: number | string,
+  targetHandle: string | undefined,
+  callerStudent: StudentData | null,
+  isGroupChat: boolean
+) {
+  const webUrl = getWebUrl();
+  let student: any = null;
+
+  if (targetHandle) {
+    const clean = targetHandle.replace(/^@/, '').trim();
+    student = serverStore
+      .getStudents()
+      .find((s) => s.codeforcesHandle.toLowerCase() === clean.toLowerCase());
+
+    if (!student) {
+      // Live Codeforces lookup fallback for non-enrolled handle
+      try {
+        const users = await fetchCF<any[]>('user.info', { handles: clean });
+        if (!users || users.length === 0) {
+          await sendHtmlMessage(chatId, `❌ Codeforces handle <code>@${escapeHtml(clean)}</code> not found.`);
+          return;
+        }
+        const u = users[0];
+        const [subs, ratingChanges] = await Promise.all([
+          fetchCF<any[]>('user.status', { handle: u.handle, from: '1', count: '100' }).catch(() => []),
+          fetchCF<any[]>('user.rating', { handle: u.handle }).catch(() => []),
+        ]);
+        const solvedSet = new Set<string>();
+        subs.forEach((s: any) => {
+          if (s.verdict === 'OK' && s.problem) {
+            solvedSet.add(`${s.problem.contestId}-${s.problem.index}`);
+          }
+        });
+        student = {
+          id: '',
+          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.handle,
+          codeforcesHandle: u.handle,
+          potdStreak: 0,
+          stats: {
+            rating: u.rating || 0,
+            maxRating: u.maxRating || 0,
+            rank: u.rank || 'unrated',
+            solvedCount: solvedSet.size,
+          },
+          submissions: subs.map((s: any) => ({
+            contestId: s.problem?.contestId,
+            index: s.problem?.index,
+            tags: s.problem?.tags || [],
+            verdict: s.verdict,
+            submittedAt: new Date((s.creationTimeSeconds || 0) * 1000).toISOString(),
+          })),
+          contestParticipations: ratingChanges,
+        };
+      } catch (err: any) {
+        await sendHtmlMessage(chatId, `❌ Lookup error: ${escapeHtml(err.message)}`);
+        return;
+      }
+    }
+  } else {
+    student = callerStudent;
+  }
+
+  if (!student) {
+    await sendHtmlMessage(
+      chatId,
+      `ℹ️ Usage: <code>/progress &lt;codeforces_handle&gt;</code>\n\nOr enroll with <code>/join</code> so <code>/me</code> and <code>/progress</code> work automatically!`
+    );
+    return;
+  }
+
+  const p = buildStudentProgressData(student);
+  const deltaBadge =
+    p.latestRatingDelta === null
+      ? ''
+      : ` (${p.latestRatingDelta >= 0 ? '+' : ''}${p.latestRatingDelta} last round)`;
+
+  let msg =
+    `📈 <b>Progress &amp; Coaching Report: ${escapeHtml(student.name)}</b> (<code>@${escapeHtml(student.codeforcesHandle)}</code>)\n\n` +
+    `⭐ <b>Rating:</b> <b>${p.currentRating || 'Unrated'}</b> (${escapeHtml(p.rank)})${escapeHtml(deltaBadge)}\n` +
+    `🏆 <b>Peak Rating:</b> ${p.maxRating || 'N/A'}\n` +
+    `✅ <b>Total Solved:</b> ${p.totalSolved} | <b>7d:</b> ${p.solved7d} | <b>30d:</b> ${p.solved30d}\n` +
+    `🎯 <b>Recent Accuracy:</b> ${p.accuracyRate}% (${p.totalTrackedSubs} subs)\n` +
+    `🔥 <b>POTD Streak:</b> ${student.potdStreak || 0} day(s)\n`;
+
+  if (p.recentContests.length > 0) {
+    msg += `\n🏁 <b>Recent Contests:</b>\n`;
+    p.recentContests.slice(0, 3).forEach((c) => {
+      const d = c.delta >= 0 ? `+${c.delta}` : `${c.delta}`;
+      msg += `• ${escapeHtml(c.contestName)}: #${c.rank} (${c.oldRating} → <b>${c.newRating}</b>, <b>${d}</b>)\n`;
+    });
+  }
+
+  if (p.weakTopics.length > 0) {
+    msg += `\n⚠️ <b>Focus Areas (Lowest Pass Rate):</b>\n`;
+    p.weakTopics.forEach((w) => {
+      msg += `• <code>${escapeHtml(w.tag)}</code>: ${w.accuracy}% (${w.solved}/${w.attempted})\n`;
+    });
+  }
+
+  const recs = [
+    { label: 'Warmup', item: p.recommendations.warmup },
+    { label: 'Target', item: p.recommendations.target },
+    { label: 'Stretch', item: p.recommendations.stretch },
+  ].filter((r) => r.item);
+
+  const hintButtons: any[] = [];
+  if (recs.length > 0) {
+    msg += `\n🎯 <b>Recommended ZPD Practice:</b>\n`;
+    recs.forEach((r) => {
+      const prob = r.item!;
+      msg += `• <b>${r.label} (${prob.rating}):</b> <a href="${escapeHtml(prob.url)}">${escapeHtml(prob.key)} — ${escapeHtml(prob.name)}</a>\n`;
+      hintButtons.push({ text: `💡 Hint ${prob.key}`, callback_data: `cb_hint:${prob.key}:1` });
+    });
+  }
+
+  const inline_keyboard: any[] = [];
+  if (hintButtons.length > 0) inline_keyboard.push(hintButtons);
+  if (student.id) {
+    inline_keyboard.push([
+      webButton('👤 Open Full Profile ↗️', `${webUrl}/students/${student.id}`, !isGroupChat),
+    ]);
+  }
+
+  await sendHtmlMessage(chatId, msg, inline_keyboard.length > 0 ? { reply_markup: { inline_keyboard } } : {});
+}
+
+async function sendCoachDiagnosticMsg(
+  chatId: number | string,
+  targetHandle: string | undefined,
+  callerStudent: StudentData | null,
+  isGroupChat: boolean
+) {
+  const webUrl = getWebUrl();
+  let student: any = null;
+
+  if (targetHandle) {
+    const clean = targetHandle.replace(/^@/, '').trim();
+    student = serverStore
+      .getStudents()
+      .find((s) => s.codeforcesHandle.toLowerCase() === clean.toLowerCase());
+
+    if (!student) {
+      try {
+        const users = await fetchCF<any[]>('user.info', { handles: clean });
+        if (!users || users.length === 0) {
+          await sendHtmlMessage(
+            chatId,
+            `❌ Codeforces handle <code>@${escapeHtml(clean)}</code> not found.`
+          );
+          return;
+        }
+        const u = users[0];
+        const [subs, ratingChanges] = await Promise.all([
+          fetchCF<any[]>('user.status', { handle: u.handle, from: '1', count: '100' }).catch(() => []),
+          fetchCF<any[]>('user.rating', { handle: u.handle }).catch(() => []),
+        ]);
+        const solvedSet = new Set<string>();
+        subs.forEach((s: any) => {
+          if (s.verdict === 'OK' && s.problem) {
+            solvedSet.add(`${s.problem.contestId}-${s.problem.index}`);
+          }
+        });
+        student = {
+          id: '',
+          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.handle,
+          codeforcesHandle: u.handle,
+          stats: {
+            rating: u.rating || 0,
+            maxRating: u.maxRating || 0,
+            rank: u.rank || 'unrated',
+            solvedCount: solvedSet.size,
+            contestCount: ratingChanges.length,
+          },
+          submissions: subs.map((s: any) => ({
+            contestId: s.problem?.contestId,
+            index: s.problem?.index,
+            rating: s.problem?.rating,
+            tags: s.problem?.tags || [],
+            verdict: s.verdict,
+            submittedAt: new Date((s.creationTimeSeconds || 0) * 1000).toISOString(),
+          })),
+          contestParticipations: ratingChanges,
+        };
+      } catch (err: any) {
+        await sendHtmlMessage(chatId, `❌ AI Coach lookup error: ${escapeHtml(err.message)}`);
+        return;
+      }
+    }
+  } else {
+    student = callerStudent;
+  }
+
+  if (!student) {
+    await sendHtmlMessage(
+      chatId,
+      `ℹ️ Usage: <code>/coach &lt;codeforces_handle&gt;</code> or <code>/recommend &lt;codeforces_handle&gt;</code>\n\nOr enroll with <code>/join</code> so <code>/coach</code> diagnoses your profile automatically!`
+    );
+    return;
+  }
+
+  const diag = diagnoseStudentSync(student);
+  const delta = diag.momentum?.ratingDeltaLast5 ?? 0;
+  const deltaStr = delta >= 0 ? `+${delta}` : `${delta}`;
+  const errorModeMap: Record<string, string> = {
+    tle_heavy: `TLE-Heavy (${diag.momentum?.tleRate ?? 0}% TLE — watch time complexity)`,
+    wa_early: `WA-Early (${diag.momentum?.waRate ?? 0}% WA — dry-run edge cases)`,
+    balanced: 'Balanced verdict mix',
+    none: 'Clean solve record',
+  };
+
+  let msg =
+    `🧠 <b>AI Coach Diagnostic: ${escapeHtml(diag.name)}</b> (<code>@${escapeHtml(diag.handle)}</code>)\n\n` +
+    `⭐ <b>Rating:</b> <b>${diag.currentRating || 'Unrated (800 ZPD baseline)'}</b> | <b>Trend:</b> <code>${escapeHtml(diag.performanceTrend)}</code>\n` +
+    `📈 <b>Momentum (Last 5):</b> ${escapeHtml(deltaStr)} (slope ${diag.momentum?.ratingSlopePerContest ?? 0}/round)\n` +
+    `✅ <b>Recent Velocity:</b> 7d: <b>${diag.momentum?.solved7d ?? 0}</b> | 14d: <b>${diag.momentum?.solved14d ?? 0}</b> | 30d: <b>${diag.momentum?.solved30d ?? 0}</b>\n` +
+    `🩺 <b>Error Profile:</b> ${escapeHtml(errorModeMap[diag.momentum?.primaryErrorMode || 'none'])}\n`;
+
+  if (diag.weaknesses.length > 0) {
+    msg += `\n⚠️ <b>Bayesian Weak Topics (Difficulty-Adjusted):</b>\n`;
+    diag.weaknesses.slice(0, 3).forEach((w) => {
+      msg += `• <code>${escapeHtml(w.topic)}</code> [${escapeHtml(w.severity.toUpperCase())}] — ${w.successRate}% pass (${w.solvedCount}/${w.totalAttempts})\n`;
+    });
+  }
+
+  const tierPicks: Array<{ tier: 'warmup' | 'target' | 'stretch'; label: string }> = [
+    { tier: 'warmup', label: 'Warmup' },
+    { tier: 'target', label: 'Target' },
+    { tier: 'stretch', label: 'Stretch' },
+  ];
+  const hintButtons: any[] = [];
+  const chosenRecs = tierPicks
+    .map(({ tier, label }) => ({
+      label,
+      rec: diag.recommendations.find((r) => r.difficultyTier === tier),
+    }))
+    .filter((x) => x.rec);
+
+  if (chosenRecs.length > 0) {
+    msg += `\n🎯 <b>3-Tier ZPD Practice Recommendations:</b>\n`;
+    for (const { label, rec } of chosenRecs) {
+      const p = rec!;
+      msg += `• <b>${label} (${p.rating}):</b> <a href="${escapeHtml(p.url)}">${escapeHtml(p.problemId)} — ${escapeHtml(p.name)}</a>\n  <i>${escapeHtml(p.reason)}</i>\n`;
+      hintButtons.push({ text: `💡 Hint ${p.problemId}`, callback_data: `cb_hint:${p.problemId}:1` });
+    }
+  }
+
+  const inline_keyboard: any[] = [];
+  if (hintButtons.length > 0) inline_keyboard.push(hintButtons);
+  if (student.id) {
+    inline_keyboard.push([
+      webButton('👤 Open Full Profile ↗️', `${webUrl}/students/${student.id}`, !isGroupChat),
+    ]);
+  }
+
+  await sendHtmlMessage(
+    chatId,
+    msg,
+    inline_keyboard.length > 0 ? { reply_markup: { inline_keyboard } } : {}
+  );
+}
+
+async function startRegistration(
+  chatId: number | string,
+  fromId: string,
+  isGroupChat: boolean,
+  candidateName?: string
+) {
+  const webUrl = getWebUrl();
+  const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
+  await serverStore.setRegistrationSessionAsync(sKey, {
     step: 'waiting_name',
     name: candidateName && candidateName !== 'Coder' ? candidateName : undefined,
     updatedAt: Date.now(),
   });
 
   const msg =
-    `📝 *Student Registration - Step 1 of 3: Full Name*\n\n` +
+    `📝 <b>Student Registration — Step 1 of 3: Full Name</b>\n\n` +
     `Welcome! Let's enroll you in Coach Abubakr's Algorithms classroom.\n\n` +
-    `🌐 *Production Platform:* ${WEB_URL}\n\n` +
-    `👤 *Please reply with your First & Last Name:*\n` +
-    `_Example: \`Sardor Umarov\` or \`Gennady Korotkevich\`_\n\n` +
-    `_(Send /cancel at any time to abort)_`;
+    `🌐 <b>Platform:</b> ${escapeHtml(webUrl)}\n\n` +
+    `👤 <b>Please reply with your First &amp; Last Name:</b>\n` +
+    `<i>Example: <code>Sardor Umarov</code> or <code>Gennady Korotkevich</code></i>\n\n` +
+    `<i>(Send /cancel at any time to abort)</i>`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [{ text: '❌ Cancel Registration', callback_data: 'cb_reg_cancel' }],
-        [{ text: '🌐 1-Click Web Join Portal ↗️', url: `${WEB_URL}/join` }],
+        [webButton('🌐 1-Click Web Join Portal ↗️', `${webUrl}/join`, !isGroupChat)],
       ],
     },
   });
 }
 
 async function sendConfirmationCard(chatId: number | string, session: RegistrationSession) {
+  const webUrl = getWebUrl();
   const u = session.cfUser || {};
   const rating = u.rating !== undefined ? u.rating : 0;
   const rank = u.rank || 'unrated';
@@ -325,19 +700,19 @@ async function sendConfirmationCard(chatId: number | string, session: Registrati
   const targetClass = classes[0];
 
   const msg =
-    `📋 *Classroom Enrollment Confirmation*\n\n` +
+    `📋 <b>Classroom Enrollment Confirmation</b>\n\n` +
     `Please review your details before final registration:\n\n` +
-    `👤 *Full Name:* ${session.name}\n` +
-    `🎯 *Codeforces Nick:* @${session.codeforcesHandle}\n` +
-    `🎂 *Age:* ${ageText}\n` +
-    `⭐ *Live Rating:* *${rating}* (${rank})\n` +
-    `🏆 *Peak Rating:* *${maxRating}*\n` +
-    `✅ *Problems Solved:* *${solved}*\n` +
-    `🏫 *Classroom:* ${targetClass?.name || 'Algorithms & Competitive Programming 2026'}\n\n` +
-    `🌐 *Production Platform:* ${WEB_URL}\n\n` +
-    `Tap *Confirm & Enroll* below to finalize your registration:`;
+    `👤 <b>Full Name:</b> ${escapeHtml(session.name)}\n` +
+    `🎯 <b>Codeforces Handle:</b> <code>@${escapeHtml(session.codeforcesHandle)}</code>\n` +
+    `🎂 <b>Age:</b> ${escapeHtml(ageText)}\n` +
+    `⭐ <b>Live Rating:</b> <b>${escapeHtml(rating)}</b> (${escapeHtml(rank)})\n` +
+    `🏆 <b>Peak Rating:</b> <b>${escapeHtml(maxRating)}</b>\n` +
+    `✅ <b>Problems Solved:</b> <b>${solved}</b>\n` +
+    `🏫 <b>Classroom:</b> ${escapeHtml(targetClass?.name || 'Algorithms & Competitive Programming 2026')}\n\n` +
+    `Tap <b>Confirm &amp; Enroll</b> below to finalize:\n` +
+    `🌐 ${escapeHtml(webUrl)}`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [
@@ -350,34 +725,39 @@ async function sendConfirmationCard(chatId: number | string, session: Registrati
   });
 }
 
-async function finalizeRegistration(chatId: number | string, fromUsername?: string) {
-  const session = serverStore.getRegistrationSession(chatId);
+async function finalizeRegistration(
+  chatId: number | string,
+  fromId: string,
+  fromUsername: string | undefined,
+  isGroupChat: boolean,
+  isTeacherCaller: boolean
+) {
+  const webUrl = getWebUrl();
+  const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
+  const session = await serverStore.getRegistrationSessionAsync(sKey);
   if (!session || !session.name || !session.codeforcesHandle) {
-    await sendTelegramMessage(
+    await sendHtmlMessage(
       chatId,
-      `⚠️ No pending registration found. Tap below or send \`/join\` to start:`,
+      `⚠️ No pending registration found. Tap below or send <code>/join</code> to start:`,
       {
         reply_markup: {
-          inline_keyboard: [
-            [{ text: '📝 Start Registration', callback_data: 'cb_register_start' }],
-          ],
+          inline_keyboard: [[{ text: '📝 Start Registration', callback_data: 'cb_register_start' }]],
         },
       }
     );
     return;
   }
 
-  // Double check if already enrolled
   const existingStudents = serverStore.getStudents();
   const already = existingStudents.find(
     (s) => s.codeforcesHandle.toLowerCase() === session.codeforcesHandle!.toLowerCase()
   );
   if (already) {
-    serverStore.clearRegistrationSession(chatId);
-    await sendTelegramMessage(
+    await serverStore.clearRegistrationSessionAsync(sKey);
+    await sendHtmlMessage(
       chatId,
-      `ℹ️ *@${session.codeforcesHandle}* (${already.name}) is already enrolled!\n\n` +
-      `🔗 [View Student Profile](${WEB_URL}/students/${already.id})`
+      `ℹ️ <b>@${escapeHtml(session.codeforcesHandle)}</b> (${escapeHtml(already.name)}) is already enrolled!\n\n` +
+        `🔗 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(already.id)}">View Student Profile</a>`
     );
     return;
   }
@@ -392,11 +772,11 @@ async function finalizeRegistration(chatId: number | string, fromUsername?: stri
       classId: targetClass.id,
       group: 'Standard',
       age: session.age,
-      telegramChatId: chatId,
-      telegramUsername: fromUsername,
+      telegramChatId: !isGroupChat ? fromId || chatId : undefined,
+      telegramUsername: !isGroupChat ? fromUsername : undefined,
     });
 
-    serverStore.clearRegistrationSession(chatId);
+    await serverStore.clearRegistrationSessionAsync(sKey);
 
     const stats = newStudent.stats;
     const rating = stats?.rating || 0;
@@ -405,186 +785,92 @@ async function finalizeRegistration(chatId: number | string, fromUsername?: stri
     const ageStr = newStudent.age ? ` | Age: ${newStudent.age}` : '';
 
     const successMsg =
-      `🎉 *Congratulations, ${newStudent.name}!* 🚀\n\n` +
-      `You are officially enrolled in *${targetClass.name}*!\n\n` +
-      `👤 *Student:* ${newStudent.name}${ageStr}\n` +
-      `🎯 *Codeforces Handle:* @${newStudent.codeforcesHandle}\n` +
-      `⭐ *Rating:* *${rating}* (${rank})\n` +
-      `✅ *Problems Solved:* *${solved}*\n\n` +
-      `Your contest solutions, rating changes, and telemetry are now synced live!\n\n` +
-      `🌐 *Production Profile:* ${WEB_URL}/students/${newStudent.id}\n` +
-      `🏆 *Classroom Leaderboard:* ${WEB_URL}/leaderboard\n` +
-      `💻 *Platform Dashboard:* ${WEB_URL}`;
+      `🎉 <b>Congratulations, ${escapeHtml(newStudent.name)}!</b> 🚀\n\n` +
+      `You are officially enrolled in <b>${escapeHtml(targetClass.name)}</b>!\n\n` +
+      `👤 <b>Student:</b> ${escapeHtml(newStudent.name)}${escapeHtml(ageStr)}\n` +
+      `🎯 <b>Codeforces Handle:</b> <code>@${escapeHtml(newStudent.codeforcesHandle)}</code>\n` +
+      `⭐ <b>Rating:</b> <b>${rating}</b> (${escapeHtml(rank)})\n` +
+      `✅ <b>Problems Solved:</b> <b>${solved}</b>\n\n` +
+      `Your contest solutions, rating changes, and daily POTD streaks are now tracked live!\n\n` +
+      `🌐 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(newStudent.id)}">Open My Profile</a>`;
 
-    await sendTelegramMessage(chatId, successMsg, {
+    await sendHtmlMessage(chatId, successMsg, {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: '👤 My Profile & Stats ↗️', url: `${WEB_URL}/students/${newStudent.id}` },
+            webButton('👤 My Profile & Stats ↗️', `${webUrl}/students/${newStudent.id}`, !isGroupChat),
             { text: '🏆 Live Leaderboard', callback_data: 'cb_leaderboard' },
           ],
           [
             { text: '⚡ Next Contest', callback_data: 'cb_next' },
             { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
           ],
-          [{ text: '🌐 Open Production Hub ↗️', url: `${WEB_URL}` }],
         ],
       },
     });
+
+    // Notify Coach when a non-teacher registers
+    if (!isTeacherCaller) {
+      const botConfig = await serverStore.getBotConfig();
+      const settings = serverStore.getSettings();
+      const adminTargets = Array.from(
+        new Set([
+          ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+          ...parseIdList(settings.telegramAdminIds),
+          ...(botConfig.adminIds || []),
+        ])
+      );
+      const notifyHtml =
+        `🆕 <b>New Student Enrolled via Telegram</b>\n\n` +
+        `👤 <b>Name:</b> ${escapeHtml(newStudent.name)}${escapeHtml(ageStr)}\n` +
+        `🎯 <b>Handle:</b> <code>@${escapeHtml(newStudent.codeforcesHandle)}</code>\n` +
+        `⭐ <b>Rating:</b> ${rating} (${escapeHtml(rank)}) | Solved: ${solved}\n` +
+        (fromUsername ? `💬 <b>Telegram:</b> @${escapeHtml(fromUsername)}\n` : '') +
+        `\n🌐 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(newStudent.id)}">View Student</a>`;
+
+      for (const adminId of adminTargets) {
+        if (String(adminId) === String(chatId)) continue;
+        await sendHtmlMessage(adminId, notifyHtml, {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: `🗑️ Remove @${newStudent.codeforcesHandle}`,
+                  callback_data: `cb_admin_reject:${newStudent.codeforcesHandle}`,
+                },
+              ],
+            ],
+          },
+        });
+      }
+    }
   } catch (err: any) {
-    await sendTelegramMessage(chatId, `❌ Failed to enroll: ${err.message}`);
+    await sendHtmlMessage(chatId, `❌ Failed to enroll: ${escapeHtml(err.message)}`);
   }
 }
 
-async function sendJoinGuideMsg(chatId: number | string) {
+async function sendJoinGuideMsg(chatId: number | string, isGroupChat: boolean) {
+  const webUrl = getWebUrl();
   const msg =
-    `➕ *How to Enroll in Codeforces Classroom Hub*\n\n` +
-    `🌐 *Production Platform:* ${WEB_URL}\n\n` +
-    `Choose any of these easy ways to enroll:\n\n` +
-    `*Option 1: Guided Chat Registration (Recommended)*\n` +
-    `Tap the *📝 Register Student* button below to provide Name, Codeforces nick/link, and Age.\n\n` +
-    `*Option 2: 1-Line Command with Age*\n` +
-    `Send: \`/join <nick_or_link> [Full Name] [Age]\`\n` +
-    `_Example:_ \`/join tourist Gennady Korotkevich 29\`\n` +
-    `_Or simply:_ \`/join https://codeforces.com/profile/tourist\`\n\n` +
-    `*Option 3: 1-Click Web Join Portal*\n` +
-    `Visit: \`${WEB_URL}/join\`\n\n` +
-    `Once enrolled, your Codeforces submissions, rating trajectory, and contest performance appear live on Coach Abubakr's leaderboard! 🌟`;
+    `➕ <b>How to Enroll in Codeforces Classroom Hub</b>\n\n` +
+    `🌐 <b>Platform:</b> ${escapeHtml(webUrl)}\n\n` +
+    `<b>Option 1: Guided Chat Registration (Recommended)</b>\n` +
+    `Tap <b>📝 Start Registration Now</b> below to enter Name, Handle/Link, and Age.\n\n` +
+    `<b>Option 2: 1-Line Command</b>\n` +
+    `Send: <code>/join &lt;handle_or_link&gt; [Full Name] [Age]</code>\n` +
+    `<i>Example:</i> <code>/join tourist Gennady Korotkevich 29</code>\n\n` +
+    `<b>Option 3: 1-Click Web Portal</b>\n` +
+    `Visit: <a href="${escapeHtml(webUrl)}/join">${escapeHtml(webUrl)}/join</a>`;
 
-  await sendTelegramMessage(chatId, msg, {
+  await sendHtmlMessage(chatId, msg, {
     reply_markup: {
       inline_keyboard: [
         [{ text: '📝 Start Registration Now', callback_data: 'cb_register_start' }],
-        [{ text: '🌐 Open Web Join Portal ↗️', url: `${WEB_URL}/join` }],
+        [webButton('🌐 Open Web Join Portal ↗️', `${webUrl}/join`, !isGroupChat)],
         [{ text: '🏆 View Leaderboard', callback_data: 'cb_leaderboard' }],
       ],
     },
   });
-}
-
-
-async function buildAIClassroomContext(): Promise<string> {
-  const students = serverStore.getStudents();
-  const leaderboard = serverStore.getLeaderboard();
-  let contests: any[] = [];
-  try {
-    contests = await serverStore.getUpcomingContests();
-  } catch {}
-  const analytics = serverStore.getAnalytics();
-
-  return `You are the dedicated AI Teaching & Development Assistant for Codeforces Classroom Hub, working directly with Teacher Abubakr Juraev (@AbubakrJ).
-Classroom live telemetry:
-- Teacher: Abubakr Juraev (@AbubakrJ, CF Rating: 693; ACMP.ru ID: 515125, Rating: 984, Solved: 79)
-- Total Students Enrolled: ${students.length}
-- Students: ${students.map(s => `@${s.codeforcesHandle} (${s.name}, Rating: ${s.stats?.rating || 0}, Solved: ${s.stats?.solvedCount || 0})`).join(', ')}
-- Top Ranked: ${leaderboard.slice(0, 3).map(l => `#${l.rank} ${l.name} (@${l.handle}, ${l.rating})`).join(', ')}
-- Next Upcoming Contests: ${contests.slice(0, 3).map(c => `${c.name}`).join('; ')}
-- Classroom Solved Problems: ${analytics.totalSolvedProblems}
-- Classroom Average Rating: ${analytics.averageRating}
-
-Your mission:
-1. Act as a co-teacher & developer assistant for Abubakr Juraev.
-2. Help solve competitive programming problems (C++, Python, algorithms, math, data structures).
-3. Provide curriculum advice, contest preparation drills, and topic recommendations.
-4. Keep responses concise, clear, and perfectly formatted with Telegram markdown.`;
-}
-
-async function callAI(prompt: string): Promise<string> {
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  const openAiKey = process.env.OPENAI_API_KEY;
-  const context = await buildAIClassroomContext();
-
-  // 1. Google Gemini (Preferred free tier)
-  if (geminiKey) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: context }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 900, temperature: 0.7 }
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return text;
-      }
-    } catch (e: any) {
-      console.error('Gemini error:', e.message);
-    }
-  }
-
-  // 2. OpenAI fallback
-  if (openAiKey) {
-    try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openAiKey}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'system', content: context },
-            { role: 'user', content: prompt }
-          ],
-          max_tokens: 800
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content;
-        if (text) return text;
-      }
-    } catch (e: any) {
-      console.error('OpenAI error:', e.message);
-    }
-  }
-
-  // 3. Built-in Classroom Intelligence Engine (Zero API Key needed)
-  const q = prompt.toLowerCase();
-
-  if (q.includes('top') || q.includes('best') || q.includes('winner') || q.includes('highest')) {
-    const lb = serverStore.getLeaderboard();
-    if (lb.length === 0) return 'Currently, no students are registered in the classroom yet. Add students using /add <handle>.';
-    const top = lb[0];
-    return `🏆 *Top Student in Classroom:*\n\n🥇 *${top.name}* (@${top.handle})\n⭐ Rating: *${top.rating}* (${top.rankTitle})\n✅ Problems Solved: *${top.solvedCount}*\n\n[View Leaderboard](${WEB_URL}/leaderboard)`;
-  }
-
-  if (q.includes('how many') || q.includes('total students') || q.includes('roster count')) {
-    const students = serverStore.getStudents();
-    return `👥 *Classroom Status:* You currently have *${students.length} students* enrolled in your competitive programming batch.\n\nView roster: ${WEB_URL}/students`;
-  }
-
-  if (q.includes('weak') || q.includes('practice') || q.includes('study') || q.includes('recommend')) {
-    const analytics = serverStore.getAnalytics();
-    const weak = analytics.weakTopics || [];
-    let msg = `💡 *AI Practice & Study Recommendations:*\n\n`;
-    if (weak.length > 0) {
-      msg += `🎯 *Topics needing reinforcement based on student error rates:*\n`;
-      weak.slice(0, 3).forEach((w: any) => {
-        msg += `• *${w.tag}* (${w.accuracy}% pass rate across ${w.totalAttempts} submissions)\n`;
-      });
-    } else {
-      msg += `• Focus on *Dynamic Programming (knapsack & 1D state)*\n• Practice *Binary Search on Answer*\n• Implement *Graph BFS/DFS shortest path*\n`;
-    }
-    msg += `\n📊 [View AI Insights on Dashboard](${WEB_URL}/analytics)`;
-    return msg;
-  }
-
-  if (q.includes('dp') || q.includes('dynamic programming')) {
-    return '💡 *Competitive Programming Guide: Dynamic Programming*\n\n*Core steps for solving DP problems:*\n1. **Define the State:** dp[i] = optimal answer considering first i items.\n2. **Find the Transition:** How does dp[i] build upon dp[i-1] or earlier states?\n3. **Base Case:** Identify minimum boundary condition (e.g. dp[0] = 0).\n4. **Order of Computation:** Ensure required previous subproblems are computed first.\n\n*Recommended starter practice:* CF 706B, CF 455A, CF 189A.';
-  }
-
-  if (q.includes('segment tree') || q.includes('segtree')) {
-    return '🌲 *Segment Tree Quick Reference (C++)*\n\n*Properties:*\n• Query: O(log N)\n• Point Update: O(log N)\n• Space: 4 * N\n\n*Use when:* You need range queries (min/max/sum) with frequent point or range updates.\nFor pure range sum with point updates, consider **Fenwick Tree (Binary Indexed Tree)** for simpler O(log N) code!';
-  }
-
-  return '🤖 *Classroom AI Assistant*\n\nI am your competitive programming co-pilot! You can ask me:\n• *"Who is leading the class?"*\n• *"What topics should students practice next?"*\n• *"Explain segment tree or binary search"*\n• *"Add student <handle>"*\n\n💡 *Tip:* To unlock full generative chat with Gemini, add `GEMINI_API_KEY="your_free_key"` to your environment (free from aistudio.google.com)!';
 }
 
 export async function GET(req: Request) {
@@ -595,35 +881,69 @@ export async function GET(req: Request) {
     if (authError) return authError;
   }
 
-  const token = getBotToken();
+  const webUrl = getWebUrl();
+  const token = getBotToken(serverStore.getSettings().telegramBotToken);
   if (action && !token) {
     return NextResponse.json({ error: 'Telegram bot token is not configured.' }, { status: 503 });
   }
 
   if (action === 'set') {
     const customUrl = searchParams.get('url');
-    const webhookUrl = customUrl || `${WEB_URL}/api/telegram/webhook`;
-    const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook?url=${encodeURIComponent(webhookUrl)}`);
-    const data = await res.json();
-    return NextResponse.json({ success: data.ok, webhookUrl, telegram: data });
+    const webhookUrl = customUrl || `${webUrl}/api/telegram/webhook`;
+    const secretToken = process.env.TELEGRAM_WEBHOOK_SECRET;
+    const setRes = await telegramApi(
+      'setWebhook',
+      {
+        url: webhookUrl,
+        allowed_updates: ['message', 'callback_query'],
+        ...(secretToken ? { secret_token: secretToken } : {}),
+      },
+      token
+    );
+    const cmdRes = await telegramApi('setMyCommands', { commands: BOT_COMMANDS }, token);
+    return NextResponse.json({
+      success: setRes.ok,
+      webhookUrl,
+      telegram: setRes,
+      commandsSynced: cmdRes.ok,
+    });
+  }
+
+  if (action === 'commands') {
+    const cmdRes = await telegramApi('setMyCommands', { commands: BOT_COMMANDS }, token);
+    return NextResponse.json({ success: cmdRes.ok, telegram: cmdRes });
   }
 
   if (action === 'delete' || action === 'unset') {
-    const res = await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`);
-    const data = await res.json();
-    return NextResponse.json({ success: data.ok, telegram: data });
+    const res = await telegramApi('deleteWebhook', {}, token);
+    return NextResponse.json({ success: res.ok, telegram: res });
   }
 
   if (action === 'info') {
-    const res = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
-    const data = await res.json();
-    return NextResponse.json(data);
+    const [infoRes, cronHealth, botConfig] = await Promise.all([
+      telegramApi('getWebhookInfo', {}, token),
+      serverStore.getBotState<any>('cron_health'),
+      serverStore.getBotConfig(),
+    ]);
+    const settings = serverStore.getSettings();
+    const adminCount = new Set([
+      ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+      ...parseIdList(settings.telegramAdminIds),
+      ...(botConfig.adminIds || []),
+    ]).size;
+
+    return NextResponse.json({
+      ...infoRes,
+      cronHealth,
+      linkedGroupsCount: (botConfig.groupIds || []).length,
+      adminIdsCount: adminCount,
+    });
   }
 
   return NextResponse.json({
     status: 'Telegram webhook endpoint active',
     bot: '@CodeForcesStudents_Bot',
-    cloudUrl: `${WEB_URL}/api/telegram/webhook`,
+    cloudUrl: `${webUrl}/api/telegram/webhook`,
   });
 }
 
@@ -638,71 +958,231 @@ export async function POST(req: Request) {
     }
 
     const update = await req.json();
+    const webUrl = getWebUrl();
 
-    // Sync state from Supabase cloud database
+    // Sync students + durable bot_config from Supabase cloud
     await serverStore.syncFromSupabase();
+    const botConfig = await serverStore.getBotConfig();
+    const settings = serverStore.getSettings();
+    const mergedAdminIds = Array.from(
+      new Set([
+        ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+        ...parseIdList(settings.telegramAdminIds),
+        ...(botConfig.adminIds || []),
+      ])
+    );
+    const teacherHandle = (settings.teacherHandle || 'AbubakrJ').replace(/^@/, '').trim();
+    const students = serverStore.getStudents();
 
-    // 1. Handle Interactive Inline Keyboard Callbacks
+    const resolveIdentity = async (fromObj: any, chatObj: any) => {
+      const fromId = String(fromObj?.id || '');
+      const fromUsername = String(fromObj?.username || '').replace(/^@/, '').trim();
+      const firstName = String(fromObj?.first_name || 'Coder');
+      const isGroupChat = ['group', 'supergroup'].includes(chatObj?.type);
+
+      const isTeacher = isTeacherUser({
+        fromId,
+        fromUsername,
+        adminIds: mergedAdminIds,
+        teacherHandle,
+      });
+
+      // Auto-persist numeric Coach chat ID when verified via exact Telegram username match
+      if (
+        isTeacher &&
+        fromId &&
+        fromUsername.toLowerCase() === teacherHandle.toLowerCase() &&
+        !botConfig.adminIds.includes(fromId)
+      ) {
+        const nextAdmins = Array.from(new Set([...botConfig.adminIds, fromId]));
+        await serverStore.saveBotConfig({ adminIds: nextAdmins });
+        if (!mergedAdminIds.includes(fromId)) mergedAdminIds.push(fromId);
+      }
+
+      const enrolledStudent =
+        students.find((s) => s.telegramChatId && String(s.telegramChatId) === fromId) ||
+        students.find(
+          (s) =>
+            fromUsername &&
+            s.telegramUsername &&
+            s.telegramUsername.toLowerCase() === fromUsername.toLowerCase()
+        ) ||
+        students.find(
+          (s) => fromUsername && s.codeforcesHandle.toLowerCase() === fromUsername.toLowerCase()
+        ) ||
+        null;
+
+      if (enrolledStudent && !isGroupChat && fromId && !enrolledStudent.telegramChatId) {
+        await serverStore.linkStudentTelegram(enrolledStudent.id, fromId, fromUsername || undefined);
+      }
+
+      return { fromId, fromUsername, firstName, isGroupChat, isTeacher, enrolledStudent };
+    };
+
+    // 1. Interactive Inline Keyboard Callbacks
     if (update.callback_query) {
       const cb = update.callback_query;
       const callbackId = cb.id;
       const chatId = cb.message?.chat?.id || cb.from?.id;
-      const data = cb.data;
-
-      await answerCallbackQuery(callbackId);
+      const data: string = String(cb.data || '');
+      const { fromId, fromUsername, firstName, isGroupChat, isTeacher, enrolledStudent } =
+        await resolveIdentity(cb.from, cb.message?.chat);
+      const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
 
       if (data === 'cb_register_start') {
-        const callerName = cb.from?.first_name || 'Coder';
-        await startRegistration(chatId, callerName);
+        await answerCallbackQuery(callbackId);
+        await startRegistration(chatId, fromId, isGroupChat, firstName);
       } else if (data === 'cb_reg_confirm') {
-        await finalizeRegistration(chatId, cb.from?.username);
+        await answerCallbackQuery(callbackId);
+        await finalizeRegistration(chatId, fromId, fromUsername || undefined, isGroupChat, isTeacher);
       } else if (data === 'cb_reg_restart') {
-        const callerName = cb.from?.first_name || 'Coder';
-        await startRegistration(chatId, callerName);
+        await answerCallbackQuery(callbackId);
+        await startRegistration(chatId, fromId, isGroupChat, firstName);
       } else if (data === 'cb_reg_cancel') {
-        serverStore.clearRegistrationSession(chatId);
-        await sendTelegramMessage(
+        await answerCallbackQuery(callbackId, 'Registration canceled');
+        await serverStore.clearRegistrationSessionAsync(sKey);
+        await sendHtmlMessage(
           chatId,
-          `❌ Registration canceled.\n\nSend \`/start\` at any time to return to the menu.\n🌐 [Platform Dashboard](${WEB_URL})`
+          `❌ Registration canceled.\n\nSend <code>/start</code> at any time to return to the menu.\n🌐 <a href="${escapeHtml(webUrl)}">Platform Dashboard</a>`
         );
       } else if (data === 'cb_reg_skip_age') {
-        const session = serverStore.getRegistrationSession(chatId);
+        await answerCallbackQuery(callbackId);
+        const session = await serverStore.getRegistrationSessionAsync(sKey);
         if (session) {
           session.age = undefined;
           session.step = 'waiting_confirmation';
-          serverStore.setRegistrationSession(chatId, session);
+          await serverStore.setRegistrationSessionAsync(sKey, session);
           await sendConfirmationCard(chatId, session);
         }
       } else if (data === 'cb_leaderboard') {
-        await sendLeaderboardMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendLeaderboardMsg(chatId, isGroupChat);
       } else if (data === 'cb_next') {
+        await answerCallbackQuery(callbackId);
         await sendNextContestMsg(chatId);
       } else if (data === 'cb_contests') {
-        await sendContestsMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendContestsMsg(chatId, isGroupChat);
       } else if (data === 'cb_students') {
-        await sendStudentsMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendStudentsMsg(chatId, isGroupChat);
       } else if (data === 'cb_my') {
-        await sendCoachProfileMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendCoachProfileMsg(chatId, isGroupChat);
       } else if (data === 'cb_class') {
-        await sendClassOverviewMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendClassOverviewMsg(chatId, isGroupChat);
       } else if (data === 'cb_potd') {
-        await sendPotdMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendPotdMsg(chatId, isGroupChat);
+      } else if (data === 'cb_me') {
+        await answerCallbackQuery(callbackId);
+        await sendProgressMsg(chatId, undefined, enrolledStudent, isGroupChat);
+      } else if (data === 'cb_homework') {
+        await answerCallbackQuery(callbackId);
+        await sendHomeworkMsg(chatId, isGroupChat);
       } else if (data === 'cb_join') {
-        await sendJoinGuideMsg(chatId);
+        await answerCallbackQuery(callbackId);
+        await sendJoinGuideMsg(chatId, isGroupChat);
       } else if (data === 'cb_ai') {
-        await sendTelegramMessage(
+        await answerCallbackQuery(callbackId);
+        await sendHtmlMessage(
           chatId,
-          '💬 *Ask the AI Teaching Assistant*\n\nSend your message starting with `/ai <question>` or simply write your coding, algorithm, or contest preparation question directly in this chat!'
+          `💬 <b>Ask the AI Teaching Assistant</b>\n\nSend <code>/ai &lt;question&gt;</code> or ask any algorithm / C++ / contest prep question directly in private chat!\nOr use <code>/hint 1352C</code> for progressive problem hints.`
         );
       } else if (data === 'cb_alert_test') {
+        if (!isTeacher) {
+          await answerCallbackQuery(callbackId, 'Teacher permission required.', true);
+          return NextResponse.json({ ok: true });
+        }
+        await answerCallbackQuery(callbackId, 'Scanning upcoming contests...');
         const result = await serverStore.checkContestAlerts();
         const count = result.alerted?.length || 0;
-        await sendTelegramMessage(
+        await sendHtmlMessage(
           chatId,
           count > 0
-            ? `🔔 *Contest Alert Check:* Triggered reminder for ${count} upcoming round(s)!`
-            : `🔔 *Contest Alert Check:* No Codeforces rounds starting in under 30 minutes.`
+            ? `🔔 <b>Contest Alert Check:</b> Triggered reminder for ${count} upcoming round(s)!`
+            : `🔔 <b>Contest Alert Check:</b> No Codeforces rounds currently in alert windows (2h or 30m).`
         );
+      } else if (data.startsWith('cb_potd_verify:')) {
+        const [, contestIdStr, indexStr, dateStr] = data.split(':');
+        if (!enrolledStudent) {
+          await answerCallbackQuery(callbackId, 'Enroll with /join first to track streaks!', true);
+          return NextResponse.json({ ok: true });
+        }
+        await answerCallbackQuery(callbackId, 'Checking Codeforces submissions...');
+        try {
+          const subs = await fetchCF<any[]>('user.status', {
+            handle: enrolledStudent.codeforcesHandle,
+            from: '1',
+            count: '100',
+          });
+          const solved = subs.some(
+            (s: any) =>
+              s?.verdict === 'OK' &&
+              Number(s?.problem?.contestId) === Number(contestIdStr) &&
+              String(s?.problem?.index || '').toUpperCase() === String(indexStr).toUpperCase()
+          );
+          if (solved) {
+            const { streak, alreadyCounted } = await serverStore.recordPotdSolve(
+              enrolledStudent.id,
+              dateStr || getTashkentDateParts().dateStr
+            );
+            await sendHtmlMessage(
+              chatId,
+              `🔥 <b>POTD Verified for @${escapeHtml(enrolledStudent.codeforcesHandle)}!</b>\n\n` +
+                `✅ Problem <b>${escapeHtml(contestIdStr)}${escapeHtml(indexStr)}</b> accepted on Codeforces.\n` +
+                `🔥 <b>Daily Streak:</b> ${streak} day(s)${alreadyCounted ? ' (already recorded today)' : ' (+1!)'}`
+            );
+          } else {
+            await sendHtmlMessage(
+              chatId,
+              `⏳ No <b>Accepted (OK)</b> submission found yet for <code>${escapeHtml(contestIdStr)}${escapeHtml(indexStr)}</code> on @${escapeHtml(enrolledStudent.codeforcesHandle)}.\n\nSubmit your solution on Codeforces and tap <b>Verify My Solve</b> again!`
+            );
+          }
+        } catch (err: any) {
+          await sendHtmlMessage(
+            chatId,
+            `⚠️ Could not verify with Codeforces right now: ${escapeHtml(err.message)}`
+          );
+        }
+      } else if (data.startsWith('cb_hint:')) {
+        const [, probCode, lvlStr] = data.split(':');
+        const level = (Math.min(3, Math.max(1, parseInt(lvlStr || '1', 10) || 1)) as 1 | 2 | 3);
+        await answerCallbackQuery(callbackId);
+        const contextText = await buildAIClassroomContext();
+        const hintRes = await buildProblemHint(probCode, level, contextText);
+        const keyboard = hintRes.hasNext
+          ? {
+              reply_markup: {
+                inline_keyboard: [
+                  [
+                    {
+                      text: `💡 Next Hint (${level + 1}/3)`,
+                      callback_data: `cb_hint:${hintRes.problemCode}:${level + 1}`,
+                    },
+                  ],
+                ],
+              },
+            }
+          : {};
+        await sendHtmlMessage(chatId, hintRes.html, keyboard);
+      } else if (data.startsWith('cb_admin_reject:')) {
+        if (!isTeacher) {
+          await answerCallbackQuery(callbackId, 'Teacher permission required.', true);
+          return NextResponse.json({ ok: true });
+        }
+        const targetHandle = data.slice('cb_admin_reject:'.length).trim();
+        await answerCallbackQuery(callbackId, `Removing @${targetHandle}...`);
+        const deleted = await serverStore.deleteStudent(targetHandle);
+        await sendHtmlMessage(
+          chatId,
+          deleted
+            ? `🗑️ Student <code>@${escapeHtml(targetHandle)}</code> was removed from the classroom.`
+            : `❌ Student <code>@${escapeHtml(targetHandle)}</code> was not found.`
+        );
+      } else {
+        await answerCallbackQuery(callbackId);
       }
 
       return NextResponse.json({ ok: true });
@@ -714,85 +1194,71 @@ export async function POST(req: Request) {
     }
 
     const chatId = message.chat.id;
-    const text = message.text.trim();
-    const command = text.split(' ')[0].toLowerCase().replace('@codeforcesstudents_bot', '');
-    const args = text.split(' ').slice(1);
+    const text = String(message.text).trim();
+    const rawTokens = text.split(/\s+/);
+    const rawFirstToken = rawTokens[0] || '';
 
-    const fromId = String(message.from?.id || '');
-    const fromUsername = (message.from?.username || '').toLowerCase();
-    const firstName = message.from?.first_name || 'Coder';
+    // Ignore slash commands explicitly addressed to a different bot in groups
+    const mentionBotMatch = rawFirstToken.match(/^(\/[a-zA-Z0-9_]+)@([a-zA-Z0-9_]+)$/);
+    if (mentionBotMatch && mentionBotMatch[2].toLowerCase() !== 'codeforcesstudents_bot') {
+      return NextResponse.json({ ok: true });
+    }
 
-    const settings = serverStore.getSettings();
-    const adminIds = (settings.telegramAdminIds || process.env.TELEGRAM_ADMIN_IDS || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const teacherHandle = (settings.teacherHandle || 'AbubakrJ').toLowerCase();
+    const command = (mentionBotMatch ? mentionBotMatch[1] : rawFirstToken).toLowerCase();
+    const args = rawTokens.slice(1);
 
-    const isTeacher =
-      adminIds.includes(fromId) ||
-      fromUsername === teacherHandle ||
-      fromUsername === 'abubakrj' ||
-      (message.chat?.type === 'private' &&
-        (fromUsername.includes('abubakr') || (message.from?.first_name || '').toLowerCase().includes('abubakr')));
-
-    const students = serverStore.getStudents();
-    const enrolledStudent = students.find(
-      (s) =>
-        (fromUsername && s.codeforcesHandle.toLowerCase() === fromUsername) ||
-        (s.name && s.name.toLowerCase().includes(firstName.toLowerCase()))
-    );
+    const { fromId, fromUsername, firstName, isGroupChat, isTeacher, enrolledStudent } =
+      await resolveIdentity(message.from, message.chat);
+    const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
 
     // 1. Cancel Active Registration
     if (command === '/cancel') {
-      serverStore.clearRegistrationSession(chatId);
-      await sendTelegramMessage(
+      await serverStore.clearRegistrationSessionAsync(sKey);
+      await sendHtmlMessage(
         chatId,
-        `❌ Action canceled.\n\nSend \`/start\` to return to the main menu.\n🌐 [Production Classroom Platform](${WEB_URL})`
+        `❌ Action canceled.\n\nSend <code>/start</code> to return to the menu.\n🌐 <a href="${escapeHtml(webUrl)}">Production Classroom Platform</a>`
       );
       return NextResponse.json({ ok: true });
     }
 
     // 2. Skip Age During Registration
     if (command === '/skip') {
-      const sess = serverStore.getRegistrationSession(chatId);
+      const sess = await serverStore.getRegistrationSessionAsync(sKey);
       if (sess && sess.step === 'waiting_age') {
         sess.age = undefined;
         sess.step = 'waiting_confirmation';
-        serverStore.setRegistrationSession(chatId, sess);
+        await serverStore.setRegistrationSessionAsync(sKey, sess);
         await sendConfirmationCard(chatId, sess);
         return NextResponse.json({ ok: true });
       }
     }
 
-    // 3. Interactive Multi-Step Registration Session Handler
-    const activeSession = serverStore.getRegistrationSession(chatId);
+    // 3. Interactive Multi-Step Registration Session Handler (durable in Supabase)
+    const activeSession = await serverStore.getRegistrationSessionAsync(sKey);
     if (activeSession && !text.startsWith('/')) {
       if (activeSession.step === 'waiting_name') {
         const inputName = text.trim();
         if (inputName.length < 2) {
-          await sendTelegramMessage(chatId, '⚠️ Please provide a valid full name (at least 2 letters):');
+          await sendHtmlMessage(chatId, '⚠️ Please provide a valid full name (at least 2 letters):');
           return NextResponse.json({ ok: true });
         }
         activeSession.name = inputName;
         activeSession.step = 'waiting_handle_or_link';
-        serverStore.setRegistrationSession(chatId, activeSession);
+        await serverStore.setRegistrationSessionAsync(sKey, activeSession);
 
-        const promptMsg =
-          `🎯 *Codeforces Nickname or Profile Link (Step 2 of 3)*\n\n` +
-          `Nice to meet you, *${activeSession.name}*!\n\n` +
-          `Please reply with your Codeforces handle or profile link:\n` +
-          `• *Handle:* e.g. \`tourist\` or \`Benq\`\n` +
-          `• *Profile URL:* e.g. \`https://codeforces.com/profile/tourist\`\n\n` +
-          `_We will verify your rating and profile live on Codeforces._`;
-
-        await sendTelegramMessage(chatId, promptMsg, {
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '❌ Cancel Registration', callback_data: 'cb_reg_cancel' }],
-            ],
-          },
-        });
+        await sendHtmlMessage(
+          chatId,
+          `🎯 <b>Codeforces Handle or Profile Link (Step 2 of 3)</b>\n\n` +
+            `Nice to meet you, <b>${escapeHtml(activeSession.name)}</b>!\n\n` +
+            `Please reply with your Codeforces handle or profile URL:\n` +
+            `• <b>Handle:</b> e.g. <code>tourist</code> or <code>Benq</code>\n` +
+            `• <b>URL:</b> e.g. <code>https://codeforces.com/profile/tourist</code>`,
+          {
+            reply_markup: {
+              inline_keyboard: [[{ text: '❌ Cancel Registration', callback_data: 'cb_reg_cancel' }]],
+            },
+          }
+        );
         return NextResponse.json({ ok: true });
       }
 
@@ -805,31 +1271,36 @@ export async function POST(req: Request) {
         const rawHandle = handleCandidate.replace(/^@/, '').trim();
 
         if (!rawHandle) {
-          await sendTelegramMessage(chatId, '⚠️ Please send a valid Codeforces handle or profile link:');
+          await sendHtmlMessage(chatId, '⚠️ Please send a valid Codeforces handle or profile link:');
           return NextResponse.json({ ok: true });
         }
 
-        const already = students.find((s) => s.codeforcesHandle.toLowerCase() === rawHandle.toLowerCase());
+        const already = students.find(
+          (s) => s.codeforcesHandle.toLowerCase() === rawHandle.toLowerCase()
+        );
         if (already) {
-          serverStore.clearRegistrationSession(chatId);
-          await sendTelegramMessage(
+          await serverStore.clearRegistrationSessionAsync(sKey);
+          await sendHtmlMessage(
             chatId,
-            `ℹ️ Codeforces handle *@${rawHandle}* (${already.name}) is already enrolled!\n\n` +
-            `⭐ Rating: *${already.stats?.rating || 'Unrated'}* (${already.stats?.rank || 'unrated'})\n` +
-            `✅ Solved: *${already.stats?.solvedCount || 0}* problems\n\n` +
-            `🔗 [View Student Profile](${WEB_URL}/students/${already.id})`
+            `ℹ️ Handle <b>@${escapeHtml(rawHandle)}</b> (${escapeHtml(already.name)}) is already enrolled!\n\n` +
+              `⭐ Rating: <b>${escapeHtml(already.stats?.rating || 'Unrated')}</b> (${escapeHtml(already.stats?.rank || 'unrated')})\n` +
+              `✅ Solved: <b>${already.stats?.solvedCount || 0}</b> problems\n\n` +
+              `🔗 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(already.id)}">View Student Profile</a>`
           );
           return NextResponse.json({ ok: true });
         }
 
-        await sendTelegramMessage(chatId, `⏳ Verifying handle \`@${rawHandle}\` live on Codeforces...`);
+        await sendHtmlMessage(
+          chatId,
+          `⏳ Verifying handle <code>@${escapeHtml(rawHandle)}</code> live on Codeforces...`
+        );
 
         try {
           const users = await fetchCF<any[]>('user.info', { handles: rawHandle });
           if (!users || users.length === 0) {
-            await sendTelegramMessage(
+            await sendHtmlMessage(
               chatId,
-              `❌ Codeforces user \`@${rawHandle}\` was not found on Codeforces.\n\nPlease check spelling and send your handle or profile link again (e.g. \`tourist\` or \`https://codeforces.com/profile/tourist\`):`
+              `❌ Codeforces user <code>@${escapeHtml(rawHandle)}</code> was not found.\n\nPlease check spelling and send your handle or URL again:`
             );
             return NextResponse.json({ ok: true });
           }
@@ -838,9 +1309,12 @@ export async function POST(req: Request) {
           activeSession.codeforcesHandle = u.handle;
           activeSession.cfUser = u;
 
-          // Fetch solved count
           try {
-            const subs = await fetchCF<any[]>('user.status', { handle: u.handle, from: '1', count: '1000' });
+            const subs = await fetchCF<any[]>('user.status', {
+              handle: u.handle,
+              from: '1',
+              count: '1000',
+            });
             const solvedSet = new Set<string>();
             subs.forEach((s: any) => {
               if (s.verdict === 'OK' && s.problem) {
@@ -853,26 +1327,29 @@ export async function POST(req: Request) {
           }
 
           activeSession.step = 'waiting_age';
-          serverStore.setRegistrationSession(chatId, activeSession);
+          await serverStore.setRegistrationSessionAsync(sKey, activeSession);
 
-          const promptAgeMsg =
-            `🎂 *What is your Age? (Step 3 of 3)*\n\n` +
-            `✅ Verified Codeforces profile: *@${u.handle}*\n` +
-            `⭐ Rating: *${u.rating || 0}* (${u.rank || 'unrated'})\n` +
-            `✅ Problems Solved: *${activeSession.solvedCount}*\n\n` +
-            `Please enter your *Age* as a number (e.g. \`16\` or \`21\`):\n` +
-            `_Or tap Skip Age / send \`/skip\` if you prefer not to specify._`;
-
-          await sendTelegramMessage(chatId, promptAgeMsg, {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '⏩ Skip Age', callback_data: 'cb_reg_skip_age' }],
-                [{ text: '❌ Cancel Registration', callback_data: 'cb_reg_cancel' }],
-              ],
-            },
-          });
+          await sendHtmlMessage(
+            chatId,
+            `🎂 <b>What is your Age? (Step 3 of 3)</b>\n\n` +
+              `✅ Verified Codeforces profile: <b>@${escapeHtml(u.handle)}</b>\n` +
+              `⭐ Rating: <b>${u.rating || 0}</b> (${escapeHtml(u.rank || 'unrated')})\n` +
+              `✅ Problems Solved: <b>${activeSession.solvedCount}</b>\n\n` +
+              `Enter your <b>Age</b> (e.g. <code>16</code>), or tap <b>Skip Age</b> / send <code>/skip</code>:`,
+            {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '⏩ Skip Age', callback_data: 'cb_reg_skip_age' }],
+                  [{ text: '❌ Cancel Registration', callback_data: 'cb_reg_cancel' }],
+                ],
+              },
+            }
+          );
         } catch (err: any) {
-          await sendTelegramMessage(chatId, `⚠️ Error connecting to Codeforces: ${err.message}. Please try sending your handle again:`);
+          await sendHtmlMessage(
+            chatId,
+            `⚠️ Error connecting to Codeforces: ${escapeHtml(err.message)}. Please try sending your handle again:`
+          );
         }
         return NextResponse.json({ ok: true });
       }
@@ -884,9 +1361,9 @@ export async function POST(req: Request) {
         if (rawInput !== 'skip' && rawInput !== '/skip' && rawInput !== 'none') {
           const parsed = parseInt(rawInput, 10);
           if (isNaN(parsed) || parsed < 5 || parsed > 120) {
-            await sendTelegramMessage(
+            await sendHtmlMessage(
               chatId,
-              `⚠️ Please enter a valid age number (between 5 and 100), or tap *Skip Age* / send \`/skip\`:`,
+              `⚠️ Please enter a valid age between 5 and 120, or tap <b>Skip Age</b> / send <code>/skip</code>:`,
               {
                 reply_markup: {
                   inline_keyboard: [
@@ -903,7 +1380,7 @@ export async function POST(req: Request) {
 
         activeSession.age = ageVal;
         activeSession.step = 'waiting_confirmation';
-        serverStore.setRegistrationSession(chatId, activeSession);
+        await serverStore.setRegistrationSessionAsync(sKey, activeSession);
         await sendConfirmationCard(chatId, activeSession);
         return NextResponse.json({ ok: true });
       }
@@ -914,16 +1391,16 @@ export async function POST(req: Request) {
       }
     }
 
-    if (command === '/ai' || command === '/ask') {
-      const prompt = args.join(' ').trim();
-      if (!prompt) {
-        await sendTelegramMessage(chatId, '💬 *Ask me anything!*\n\nUsage: `/ai <your question or code question>`\n\n*Example:* `/ai How to explain binary search to students?`');
-        return NextResponse.json({ ok: true });
-      }
-
-      await sendTelegramMessage(chatId, '🧠 *Thinking...*');
-      const aiReply = await callAI(prompt);
-      await sendTelegramMessage(chatId, aiReply);
+    // 4. Utility & Identity Commands
+    if (command === '/myid') {
+      await sendHtmlMessage(
+        chatId,
+        `🆔 <b>Your Telegram IDs</b>\n\n` +
+          `• <b>User ID:</b> <code>${escapeHtml(fromId)}</code>\n` +
+          `• <b>Chat ID:</b> <code>${escapeHtml(chatId)}</code> (${escapeHtml(message.chat?.type || 'private')})\n` +
+          (fromUsername ? `• <b>Username:</b> @${escapeHtml(fromUsername)}\n` : '') +
+          `• <b>Role:</b> ${isTeacher ? '👨‍🏫 Teacher / Admin' : enrolledStudent ? '🎓 Enrolled Student' : '👤 Guest'}`
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -935,53 +1412,44 @@ export async function POST(req: Request) {
           const upcoming = await serverStore.getUpcomingContests();
           if (upcoming.length > 0) {
             const n = upcoming[0];
-            const hoursLeft = Math.max(0, Math.floor(n.relativeTimeSeconds / -3600));
+            const hoursLeft = Math.max(0, Math.floor(-n.relativeTimeSeconds / 3600));
             nextRoundText = `${n.name} (in ~${hoursLeft}h)`;
           }
         } catch {}
 
         const teacherGreeting =
-`👋 *Assalomu alaykum, Coach ${settings.teacherName || 'Abubakr'}!* 👨‍🏫
-*${settings.academyName || 'Codeforces Classroom Hub'} Cockpit*
+          `👋 <b>Assalomu alaykum, Coach ${escapeHtml(settings.teacherName || 'Abubakr')}!</b> 👨‍🏫\n` +
+          `<b>${escapeHtml(settings.academyName || 'Codeforces Classroom Hub')} Cockpit</b>\n\n` +
+          `👥 <b>Roster:</b> <b>${students.length} students</b> (${analytics.activeStudents} active)\n` +
+          `📈 <b>Avg Rating:</b> <b>${analytics.averageRating}</b> (Peak: ${analytics.highestRating})\n` +
+          `⏳ <b>Next Contest:</b> ${escapeHtml(nextRoundText)}\n` +
+          `📢 <b>Linked Groups:</b> ${botConfig.groupIds.length}\n\n` +
+          `⚡ <b>24/7 Cloud Webhook &amp; Scheduler Active</b>`;
 
-🌐 *Production Platform:* ${WEB_URL}
-👥 *Classroom:* ${settings.academyTagline || 'Algorithms & Competitive Programming 2026'}
-📊 *Roster:* *${students.length} students enrolled* (${analytics.activeStudents} active)
-📈 *Class Avg Rating:* *${analytics.averageRating}* (Floor: ${analytics.lowestRating}, Peak: ${analytics.highestRating})
-⏳ *Next Contest:* *${nextRoundText}*
-
-⚡ *Cloud Telemetry & Bot:* Active 24/7 on Vercel
-
-_Select an action below or tap Web App to open the dashboard:_`;
-
-        const teacherKeyboard = {
-          inline_keyboard: [
-            [
-              { text: '📝 Register Student', callback_data: 'cb_register_start' },
-              { text: '🏆 Live Leaderboard', callback_data: 'cb_leaderboard' },
+        await sendHtmlMessage(chatId, teacherGreeting, {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '📝 Register Student', callback_data: 'cb_register_start' },
+                { text: '🏆 Live Leaderboard', callback_data: 'cb_leaderboard' },
+              ],
+              [
+                { text: '⚡ Next Contest', callback_data: 'cb_next' },
+                { text: '👥 Students Roster', callback_data: 'cb_students' },
+              ],
+              [
+                { text: '📚 Homework Sets', callback_data: 'cb_homework' },
+                { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
+              ],
+              [
+                { text: '📅 All Contests', callback_data: 'cb_contests' },
+                { text: '🤖 Ask AI Assistant', callback_data: 'cb_ai' },
+              ],
+              [{ text: '🔔 Run Contest Alert Scan', callback_data: 'cb_alert_test' }],
+              [webButton('🌐 Open Production Hub ↗️', webUrl, !isGroupChat)],
             ],
-            [
-              { text: '⚡ Next Contest', callback_data: 'cb_next' },
-              { text: '👥 Students Roster', callback_data: 'cb_students' },
-            ],
-            [
-              { text: '👨‍🏫 My Coach Profile', callback_data: 'cb_my' },
-              { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
-            ],
-            [
-              { text: '📅 All Contests', callback_data: 'cb_contests' },
-              { text: '🤖 Ask AI Assistant', callback_data: 'cb_ai' },
-            ],
-            [
-              { text: '🔔 Test Contest Alert', callback_data: 'cb_alert_test' },
-            ],
-            [
-              { text: '🌐 Open Production Hub ↗️', url: `${WEB_URL}` },
-            ],
-          ],
-        };
-
-        await sendTelegramMessage(chatId, teacherGreeting, { reply_markup: teacherKeyboard });
+          },
+        });
         return NextResponse.json({ ok: true });
       }
 
@@ -990,95 +1458,127 @@ _Select an action below or tap Web App to open the dashboard:_`;
         const rating = sStats?.rating || 'Unrated';
         const rank = sStats?.rank || 'unrated';
         const solved = sStats?.solvedCount || 0;
+        const streak = enrolledStudent.potdStreak || 0;
 
         const studentGreeting =
-`👋 *Welcome back, ${enrolledStudent.name}!* 🎯
-*${settings.academyName || 'Codeforces Classroom Hub'}*
-_Coach: ${settings.teacherName || 'Abubakr Juraev'} (@${settings.teacherHandle})_
+          `👋 <b>Welcome back, ${escapeHtml(enrolledStudent.name)}!</b> 🎯\n` +
+          `<b>${escapeHtml(settings.academyName || 'Codeforces Classroom Hub')}</b>\n` +
+          `<i>Coach: ${escapeHtml(settings.teacherName || 'Abubakr Juraev')} (@${escapeHtml(teacherHandle)})</i>\n\n` +
+          `⭐ <b>Rating:</b> <b>${escapeHtml(rating)}</b> (${escapeHtml(rank)})\n` +
+          `✅ <b>Solved:</b> <b>${solved}</b> | 🔥 <b>POTD Streak:</b> ${streak}d\n\n` +
+          `Tap below to view your ZPD coaching plan, daily problem, or standings:`;
 
-🌐 *Production Platform:* ${WEB_URL}
-⭐ *Your Current Rating:* *${rating}* (${rank})
-✅ *Problems Solved:* *${solved}*
-🏫 *Batch:* ${settings.academyTagline || 'Algorithms & Competitive Programming 2026'}
+        await sendHtmlMessage(chatId, studentGreeting, {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '📈 My Progress & ZPD', callback_data: 'cb_me' },
+                { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
+              ],
+              [
+                { text: '🏆 Leaderboard', callback_data: 'cb_leaderboard' },
+                { text: '📚 Homework', callback_data: 'cb_homework' },
+              ],
+              [
+                { text: '⚡ Next Contest', callback_data: 'cb_next' },
+                { text: '🤖 Ask AI Coach', callback_data: 'cb_ai' },
+              ],
+              [
+                webButton(
+                  '👤 My Profile & Stats ↗️',
+                  `${webUrl}/students/${enrolledStudent.id}`,
+                  !isGroupChat
+                ),
+              ],
+            ],
+          },
+        });
+        return NextResponse.json({ ok: true });
+      }
 
-Tap below to check the leaderboard, practice today's challenge, or view upcoming contests:`;
+      const guestGreeting =
+        `👋 <b>Welcome, ${escapeHtml(firstName)}!</b> 🚀\n` +
+        `<b>${escapeHtml(settings.academyName || 'Codeforces Classroom Hub')}</b>\n` +
+        `<i>Mentored by Coach ${escapeHtml(settings.teacherName || 'Abubakr Juraev')} (@${escapeHtml(teacherHandle)})</i>\n\n` +
+        (settings.telegramWelcomeMessage
+          ? `💬 <i>${escapeHtml(settings.telegramWelcomeMessage)}</i>\n\n`
+          : '') +
+        `🎯 Track your Codeforces rating trajectory, daily POTD streaks, and get automated contest alerts.\n\n` +
+        `<b>Quick Enrollment:</b>\n` +
+        `Tap <b>📝 Join / Register Student</b> below or send:\n` +
+        `<code>/join &lt;handle_or_link&gt; [Full Name] [Age]</code>`;
 
-        const studentKeyboard = {
+      await sendHtmlMessage(chatId, guestGreeting, {
+        reply_markup: {
           inline_keyboard: [
             [
-              { text: '🏆 Classroom Leaderboard', callback_data: 'cb_leaderboard' },
+              { text: '📝 Join / Register Student', callback_data: 'cb_register_start' },
+              { text: '🏆 View Leaderboard', callback_data: 'cb_leaderboard' },
+            ],
+            [
               { text: '⚡ Next Contest', callback_data: 'cb_next' },
+              { text: '👥 Students Roster', callback_data: 'cb_students' },
             ],
             [
               { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
               { text: '📅 Contests Schedule', callback_data: 'cb_contests' },
             ],
             [
-              { text: '🤖 Ask AI Coach', callback_data: 'cb_ai' },
-              { text: '👤 My Profile & Stats ↗️', url: `${WEB_URL}/students/${enrolledStudent.id}` },
+              { text: '🤖 Ask AI Assistant', callback_data: 'cb_ai' },
+              { text: '➕ How to Join Guide', callback_data: 'cb_join' },
             ],
-            [
-              { text: '🌐 Open Production Hub ↗️', url: `${WEB_URL}` },
-            ],
+            [webButton('🌐 Open Production Hub ↗️', webUrl, !isGroupChat)],
           ],
-        };
+        },
+      });
+      return NextResponse.json({ ok: true });
+    }
 
-        await sendTelegramMessage(chatId, studentGreeting, { reply_markup: studentKeyboard });
+    if (command === '/me') {
+      await sendProgressMsg(chatId, undefined, enrolledStudent, isGroupChat);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/progress') {
+      await sendProgressMsg(chatId, args[0], enrolledStudent, isGroupChat);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/coach' || command === '/recommend') {
+      await sendCoachDiagnosticMsg(chatId, args[0], enrolledStudent, isGroupChat);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/hint') {
+      const target = args.join(' ').trim();
+      if (!target) {
+        await sendHtmlMessage(
+          chatId,
+          `💡 <b>Progressive Problem Hints</b>\n\nUsage: <code>/hint &lt;problem_id_or_url&gt;</code>\n<i>Example:</i> <code>/hint 1352C</code>`
+        );
         return NextResponse.json({ ok: true });
       }
-
-      const guestGreeting =
-`👋 *Welcome, ${firstName}!* 🚀
-*${settings.academyName || 'Codeforces Classroom Hub'}*
-_Mentored by Coach ${settings.teacherName || 'Abubakr Juraev'} (@${settings.teacherHandle})_
-
-${settings.telegramWelcomeMessage ? `💬 _${settings.telegramWelcomeMessage}_\n\n` : ''}🌐 *Production Classroom Platform:*
-${WEB_URL}
-
-🎯 *Class:* ${settings.academyTagline || 'Algorithms & Competitive Programming 2026'}
-💡 Track your Codeforces rating trajectory, submissions, and get automated contest alerts.
-
-*Fast 3-Step Enrollment:*
-Tap *📝 Join / Register Student* below:
-1️⃣ Your Full Name
-2️⃣ Your Codeforces nickname or profile link
-3️⃣ Your Age
-
-_Or directly send:_ \`/join <nick_or_link> [Full Name] [Age]\`
-_Example:_ \`/join tourist Gennady Korotkevich 29\`
-
-Choose an option below to get started:`;
-
-      const guestKeyboard = {
-        inline_keyboard: [
-          [
-            { text: '📝 Join / Register Student', callback_data: 'cb_register_start' },
-            { text: '🏆 View Leaderboard', callback_data: 'cb_leaderboard' },
-          ],
-          [
-            { text: '⚡ Next Contest', callback_data: 'cb_next' },
-            { text: '👥 Students Roster', callback_data: 'cb_students' },
-          ],
-          [
-            { text: '💡 Problem of the Day', callback_data: 'cb_potd' },
-            { text: '📅 Contests Schedule', callback_data: 'cb_contests' },
-          ],
-          [
-            { text: '🤖 Ask AI Assistant', callback_data: 'cb_ai' },
-            { text: '➕ How to Join Guide', callback_data: 'cb_join' },
-          ],
-          [
-            { text: '🌐 Open Production Hub ↗️', url: `${WEB_URL}` },
-          ],
-        ],
-      };
-
-      await sendTelegramMessage(chatId, guestGreeting, { reply_markup: guestKeyboard });
+      const parsed = normalizeProblemCode(target);
+      const contextText = await buildAIClassroomContext();
+      const hintRes = await buildProblemHint(parsed ? parsed.key : target, 1, contextText);
+      await sendHtmlMessage(
+        chatId,
+        hintRes.html,
+        hintRes.hasNext
+          ? {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '💡 Next Hint (2/3)', callback_data: `cb_hint:${hintRes.problemCode}:2` }],
+                ],
+              },
+            }
+          : {}
+      );
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/leaderboard') {
-      await sendLeaderboardMsg(chatId);
+      await sendLeaderboardMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
@@ -1088,188 +1588,330 @@ Choose an option below to get started:`;
     }
 
     if (command === '/contests') {
-      await sendContestsMsg(chatId);
+      await sendContestsMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/students') {
-      await sendStudentsMsg(chatId);
+      await sendStudentsMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/my') {
-      await sendCoachProfileMsg(chatId);
+      await sendCoachProfileMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/class') {
-      await sendClassOverviewMsg(chatId);
+      await sendClassOverviewMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/potd') {
-      await sendPotdMsg(chatId);
+      await sendPotdMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (['/homework', '/assignments', '/assignment', '/ps'].includes(command)) {
-      const assignments = serverStore.getAssignments();
-      if (assignments.length === 0) {
-        await sendTelegramMessage(chatId, `ℹ️ No active problem sets assigned yet.\n\n🌐 View Hub: ${WEB_URL}/assignments`);
-        return NextResponse.json({ ok: true });
-      }
-
-      let msg = `📚 *Classroom Problem Sets & Homework*\n\n`;
-      assignments.slice(0, 3).forEach((a, idx) => {
-        const daysLeft = Math.ceil((new Date(a.dueDate).getTime() - Date.now()) / (1000 * 3600 * 24));
-        const dueText = daysLeft < 0 ? '⚠️ Past Due' : `⏰ ${daysLeft}d left`;
-        const probList = a.problems.map((p) => `• [${p.id} - ${p.name}](${p.url})`).join('\n');
-        msg += `*${idx + 1}. ${a.title}* (${dueText})\n📊 Progress: *${a.completionRate}%*\n${probList}\n\n`;
-      });
-      msg += `🌐 [Open Full Problem Sets Manager](${WEB_URL}/assignments)`;
-
-      await sendTelegramMessage(chatId, msg, {
-        reply_markup: {
-          inline_keyboard: [
-            [
-              { text: '📚 View All Problem Sets', url: `${WEB_URL}/assignments` },
-              { text: '🏆 Standings', url: `${WEB_URL}/leaderboard` },
-            ],
-          ],
-        },
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    if (command === '/help') {
-      await sendTelegramMessage(
-        chatId,
-        `📚 *Codeforces Classroom Hub Guide*\n\n` +
-          `• \`/start\` : Interactive menu & platform link\n` +
-          `• \`/register\` : Step-by-step registration wizard (Name, Nick/Link, Age)\n` +
-          `• \`/join <handle|link> [name] [age]\` : 1-line enrollment with details\n` +
-          `• \`/homework\` : Active problem sets & assignments\n` +
-          `• \`/cancel\` : Abort active registration\n` +
-          `• \`/link\` : Shareable invite links\n` +
-          `• \`/leaderboard\` : Classroom standings\n` +
-          `• \`/next\` : Nearest upcoming contest countdown\n` +
-          `• \`/contests\` : Upcoming Codeforces rounds\n` +
-          `• \`/potd\` : Daily algorithmic Problem of the Day\n` +
-          `• \`/students\` : Enrolled student roster\n` +
-          `• \`/my\` : Coach profile & statistics\n` +
-          `• \`/class\` : Classroom analytics overview\n` +
-          `• \`/rating <handle>\` : Codeforces rating check\n` +
-          `• \`/problems <handle>\` : Problem solve breakdown\n` +
-          `• \`/ai <question>\` : Ask AI teaching assistant\n\n` +
-          `🌐 *Production Platform:* ${WEB_URL}`
-      );
+      await sendHomeworkMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/link') {
-      await sendJoinGuideMsg(chatId);
+      await sendJoinGuideMsg(chatId, isGroupChat);
       return NextResponse.json({ ok: true });
     }
 
+    if (command === '/help') {
+      await sendHtmlMessage(
+        chatId,
+        `📚 <b>Codeforces Classroom Hub Guide</b>\n\n` +
+          `<b>Student &amp; Classroom Commands:</b>\n` +
+          `• <code>/start</code> — Interactive menu\n` +
+          `• <code>/me</code> — Your stats, POTD streak &amp; ZPD practice\n` +
+          `• <code>/progress [handle]</code> — Rating changes &amp; weak tags\n` +
+          `• <code>/coach [handle]</code> — Bayesian AI Coach &amp; 3-tier ZPD drills\n` +
+          `• <code>/potd</code> — Daily Problem of the Day + live verifier\n` +
+          `• <code>/hint &lt;problem&gt;</code> — Progressive 3-stage hints (e.g. <code>/hint 1352C</code>)\n` +
+          `• <code>/homework</code> — Active problem sets &amp; deadlines\n` +
+          `• <code>/leaderboard</code> — Classroom standings\n` +
+          `• <code>/next</code> &amp; <code>/contests</code> — Upcoming Codeforces rounds\n` +
+          `• <code>/students</code> &amp; <code>/class</code> — Roster &amp; analytics\n` +
+          `• <code>/rating &lt;handle&gt;</code> &amp; <code>/problems &lt;handle&gt;</code> — Live CF lookup\n` +
+          `• <code>/join &lt;handle|link&gt; [name] [age]</code> — Enroll in batch\n` +
+          `• <code>/ai &lt;question&gt;</code> — Ask AI teaching assistant\n` +
+          `• <code>/myid</code> — Show your Telegram ID\n` +
+          (isTeacher
+            ? `\n<b>Teacher Commands:</b>\n` +
+              `• <code>/broadcast &lt;msg&gt;</code> — Message class groups &amp; students\n` +
+              `• <code>/sync</code> — Force refresh all student CF stats\n` +
+              `• <code>/linkgroup</code> / <code>/unlinkgroup</code> — Connect group chat\n` +
+              `• <code>/addhw title | 706B 455A | 7</code> — Create homework\n` +
+              `• <code>/delete &lt;handle&gt;</code> — Remove student\n`
+            : '') +
+          `\n🌐 <a href="${escapeHtml(webUrl)}">Open Web Hub</a>`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    // 5. Teacher-Only Power & Admin Commands
     if (command === '/delete' || command === '/remove') {
-      const targetHandle = args[0]?.replace('@', '').trim();
+      if (!isTeacher) {
+        await sendHtmlMessage(chatId, `🚫 Only verified classroom teachers can remove students.`);
+        return NextResponse.json({ ok: true });
+      }
+      const targetHandle = args[0]?.replace(/^@/, '').trim();
       if (!targetHandle) {
-        await sendTelegramMessage(chatId, '⚠️ Usage: `/delete <codeforces_handle>`\n\n*Example:* `/delete tourist`');
+        await sendHtmlMessage(
+          chatId,
+          `⚠️ Usage: <code>/delete &lt;codeforces_handle&gt;</code>\n\n<i>Example:</i> <code>/delete tourist</code>`
+        );
         return NextResponse.json({ ok: true });
       }
 
       const deleted = await serverStore.deleteStudent(targetHandle);
-      if (deleted) {
-        await sendTelegramMessage(chatId, `🗑️ Student \`@${targetHandle}\` has been removed from the classroom and database.`);
+      await sendHtmlMessage(
+        chatId,
+        deleted
+          ? `🗑️ Student <code>@${escapeHtml(targetHandle)}</code> has been removed from the classroom and database.`
+          : `❌ Student with handle <code>@${escapeHtml(targetHandle)}</code> was not found.`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/broadcast') {
+      if (!isTeacher) {
+        await sendHtmlMessage(chatId, `🚫 Only verified teachers can send class broadcasts.`);
+        return NextResponse.json({ ok: true });
+      }
+      const announcement = text.replace(/^\/broadcast(?:@\S+)?\s*/i, '').trim();
+      if (!announcement) {
+        await sendHtmlMessage(chatId, `⚠️ Usage: <code>/broadcast &lt;message&gt;</code>`);
+        return NextResponse.json({ ok: true });
+      }
+
+      const recipients = new Set<string>([...(botConfig.groupIds || [])]);
+      for (const st of students) {
+        if (st.active && st.notifyEnabled !== false && st.telegramChatId) {
+          recipients.add(String(st.telegramChatId));
+        }
+      }
+      recipients.delete(String(chatId));
+
+      if (recipients.size === 0) {
+        await sendHtmlMessage(
+          chatId,
+          `ℹ️ No linked groups or student DMs yet. Run <code>/linkgroup</code> inside your class group or have students <code>/join</code> in private chat.`
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      const payloadHtml =
+        `📢 <b>Classroom Announcement</b>\n` +
+        `<i>From Coach ${escapeHtml(settings.teacherName || 'Abubakr Juraev')}</i>\n\n` +
+        `${escapeHtml(announcement)}`;
+
+      let sent = 0;
+      let failed = 0;
+      for (const targetId of recipients) {
+        const res = await sendHtmlMessage(targetId, payloadHtml);
+        if (res.ok) sent++;
+        else failed++;
+      }
+
+      await sendHtmlMessage(
+        chatId,
+        `✅ Broadcast complete: delivered to <b>${sent}</b> recipient(s)${failed > 0 ? `, ${failed} failed` : ''}.`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/sync') {
+      if (!isTeacher) {
+        await sendHtmlMessage(chatId, `🚫 Only verified teachers can trigger a full roster sync.`);
+        return NextResponse.json({ ok: true });
+      }
+      await sendHtmlMessage(chatId, `🔄 Syncing <b>${students.length}</b> student(s) from Codeforces...`);
+      const withTimeout = (p: Promise<any>, ms: number) =>
+        Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+      let synced = 0;
+      for (let i = 0; i < students.length; i += 2) {
+        const batch = students.slice(i, i + 2);
+        const results = await Promise.all(
+          batch.map((s) => withTimeout(serverStore.syncStudent(s.id), 4500).catch(() => null))
+        );
+        synced += results.filter(Boolean).length;
+      }
+
+      await sendHtmlMessage(
+        chatId,
+        `✅ <b>Sync Complete:</b> Updated <b>${synced}/${students.length}</b> student profile(s) from Codeforces.`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === '/linkgroup' || command === '/unlinkgroup') {
+      if (!isTeacher) {
+        await sendHtmlMessage(chatId, `🚫 Only verified teachers can link or unlink group chats.`);
+        return NextResponse.json({ ok: true });
+      }
+      if (!isGroupChat) {
+        await sendHtmlMessage(
+          chatId,
+          `ℹ️ Add me to your classroom Telegram group and send <code>/linkgroup</code> inside that group!`
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      const cidStr = String(chatId);
+      const currentGroups = new Set(botConfig.groupIds || []);
+      if (command === '/linkgroup') {
+        currentGroups.add(cidStr);
+        await serverStore.saveBotConfig({ groupIds: Array.from(currentGroups) });
+        await sendHtmlMessage(
+          chatId,
+          `✅ <b>Group Linked!</b>\n\nContest reminders, daily POTD, post-contest rating digests, and homework alerts will now post to this group.`
+        );
       } else {
-        await sendTelegramMessage(chatId, `❌ Student with handle \`@${targetHandle}\` was not found in the classroom.`);
+        currentGroups.delete(cidStr);
+        await serverStore.saveBotConfig({ groupIds: Array.from(currentGroups) });
+        await sendHtmlMessage(chatId, `🔌 Group unlinked from automated classroom broadcasts.`);
       }
       return NextResponse.json({ ok: true });
     }
 
-    if (command === '/rating') {
-      const handle = args[0];
-      if (!handle) {
-        await sendTelegramMessage(chatId, 'Usage: `/rating <codeforces_handle>`');
+    if (command === '/addhw') {
+      if (!isTeacher) {
+        await sendHtmlMessage(chatId, `🚫 Only verified teachers can create assignments.`);
+        return NextResponse.json({ ok: true });
+      }
+      const rawBody = text.replace(/^\/addhw(?:@\S+)?\s*/i, '').trim();
+      const parts = rawBody.split('|').map((s) => s.trim());
+      if (parts.length < 2 || !parts[0] || !parts[1]) {
+        await sendHtmlMessage(
+          chatId,
+          `⚠️ Usage: <code>/addhw Title | 706B 455A 189A | 7</code>\n<i>(Third part is optional due days, default 7)</i>`
+        );
+        return NextResponse.json({ ok: true });
+      }
+      const title = parts[0];
+      const problemInput = parts[1];
+      const dueDays = Math.max(1, Math.min(90, parseInt(parts[2] || '7', 10) || 7));
+      const dueDate = new Date(Date.now() + dueDays * 24 * 3600 * 1000).toISOString();
+      const classes = serverStore.getClassrooms();
+      const classId = classes[0]?.id || 'class-algorithms-2026';
+
+      const assignment = await serverStore.addAssignment({
+        title,
+        classId,
+        problemInput,
+        dueDate,
+      });
+
+      if (assignment.problems.length === 0) {
+        await sendHtmlMessage(
+          chatId,
+          `⚠️ No valid Codeforces problem IDs found in <code>${escapeHtml(problemInput)}</code>. Use format like <code>706B 455A</code>.`
+        );
         return NextResponse.json({ ok: true });
       }
 
+      const hwHtml =
+        `📚 <b>New Classroom Homework Assigned!</b>\n\n` +
+        `📝 <b>${escapeHtml(assignment.title)}</b>\n` +
+        `🎯 <b>Problems:</b>\n` +
+        assignment.problems
+          .map((p) => `• <a href="${escapeHtml(p.url)}">${escapeHtml(p.id)}</a>`)
+          .join('\n') +
+        `\n\n⏰ <b>Due in:</b> ${dueDays} day(s)\n` +
+        `🌐 <a href="${escapeHtml(webUrl)}/assignments">Open Assignments Hub</a>`;
+
+      await sendHtmlMessage(chatId, hwHtml);
+      return NextResponse.json({ ok: true });
+    }
+
+    // 6. Codeforces Lookup Commands
+    if (command === '/rating') {
+      const handle = args[0]?.replace(/^@/, '').trim();
+      if (!handle) {
+        await sendHtmlMessage(chatId, `Usage: <code>/rating &lt;codeforces_handle&gt;</code>`);
+        return NextResponse.json({ ok: true });
+      }
       try {
-        const users = await fetchCF<any[]>('user.info', { handles: handle.trim() });
+        const users = await fetchCF<any[]>('user.info', { handles: handle });
         if (!users || users.length === 0) {
-          await sendTelegramMessage(chatId, `❌ Codeforces user "${handle}" not found.`);
+          await sendHtmlMessage(chatId, `❌ Codeforces user <code>${escapeHtml(handle)}</code> not found.`);
           return NextResponse.json({ ok: true });
         }
         const user = users[0];
-        const msg =
-          `👤 *Codeforces Profile: ${user.handle}*\n\n` +
-          `⭐ *Rating:* ${user.rating || 0} (${user.rank || 'unrated'})\n` +
-          `🏆 *Max Rating:* ${user.maxRating || 0} (${user.maxRank || 'unrated'})\n` +
-          `🌍 *Country:* ${user.country || 'N/A'}\n` +
-          `🏢 *Organization:* ${user.organization || 'N/A'}\n` +
-          `🤝 *Contribution:* ${user.contribution || 0}`;
-
-        await sendTelegramMessage(chatId, msg);
+        await sendHtmlMessage(
+          chatId,
+          `👤 <b>Codeforces Profile: ${escapeHtml(user.handle)}</b>\n\n` +
+            `⭐ <b>Rating:</b> ${user.rating || 0} (${escapeHtml(user.rank || 'unrated')})\n` +
+            `🏆 <b>Max Rating:</b> ${user.maxRating || 0} (${escapeHtml(user.maxRank || 'unrated')})\n` +
+            `🌍 <b>Country:</b> ${escapeHtml(user.country || 'N/A')}\n` +
+            `🏢 <b>Organization:</b> ${escapeHtml(user.organization || 'N/A')}\n` +
+            `🤝 <b>Contribution:</b> ${user.contribution || 0}`
+        );
       } catch (err: any) {
-        await sendTelegramMessage(chatId, `❌ Error looking up "${handle}": ${err.message}`);
+        await sendHtmlMessage(chatId, `❌ Error looking up "${escapeHtml(handle)}": ${escapeHtml(err.message)}`);
       }
       return NextResponse.json({ ok: true });
     }
 
     if (command === '/problems') {
-      const handle = args[0];
+      const handle = args[0]?.replace(/^@/, '').trim();
       if (!handle) {
-        await sendTelegramMessage(chatId, 'Usage: `/problems <codeforces_handle>`');
+        await sendHtmlMessage(chatId, `Usage: <code>/problems &lt;codeforces_handle&gt;</code>`);
         return NextResponse.json({ ok: true });
       }
 
-      const students = serverStore.getStudents();
-      const matched = students.find((s) => s.codeforcesHandle.toLowerCase() === handle.trim().toLowerCase());
-
+      const matched = students.find(
+        (s) => s.codeforcesHandle.toLowerCase() === handle.toLowerCase()
+      );
       if (matched && matched.stats) {
         const s = matched.stats;
-        await sendTelegramMessage(
+        await sendHtmlMessage(
           chatId,
-          `📊 *Classroom Solved Stats: @${matched.codeforcesHandle}* (${matched.name})\n\n` +
-            `✅ *Total Solved:* ${s.solvedCount} problems\n` +
-            `⭐ *Rating:* ${s.rating || 'Unrated'} (${s.rank || 'unrated'})\n` +
-            `🏆 *Contests Attended:* ${s.contestCount || 0}\n\n` +
-            `[View Profile on Dashboard](${WEB_URL}/students/${matched.id})`
+          `📊 <b>Classroom Solved Stats: @${escapeHtml(matched.codeforcesHandle)}</b> (${escapeHtml(matched.name)})\n\n` +
+            `✅ <b>Total Solved:</b> ${s.solvedCount} problems\n` +
+            `⭐ <b>Rating:</b> ${s.rating || 'Unrated'} (${escapeHtml(s.rank || 'unrated')})\n` +
+            `🏆 <b>Contests Attended:</b> ${s.contestCount || 0}\n\n` +
+            `🔗 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(matched.id)}">View Profile on Dashboard</a>`
         );
         return NextResponse.json({ ok: true });
       }
 
       try {
-        const users = await fetchCF<any[]>('user.info', { handles: handle.trim() });
+        const users = await fetchCF<any[]>('user.info', { handles: handle });
         if (users && users.length > 0) {
           const u = users[0];
-          await sendTelegramMessage(
+          await sendHtmlMessage(
             chatId,
-            `📊 *Codeforces Profile: @${u.handle}*\n\n` +
-              `⭐ *Rating:* ${u.rating || 0} (${u.rank || 'unrated'})\n` +
-              `🏆 *Max Rating:* ${u.maxRating || 0} (${u.maxRank || 'unrated'})\n\n` +
-              `💡 *Enroll in classroom to track all submissions and topic accuracy:*\n` +
-              `Send: \`/join ${u.handle}\``
+            `📊 <b>Codeforces Profile: @${escapeHtml(u.handle)}</b>\n\n` +
+              `⭐ <b>Rating:</b> ${u.rating || 0} (${escapeHtml(u.rank || 'unrated')})\n` +
+              `🏆 <b>Max Rating:</b> ${u.maxRating || 0} (${escapeHtml(u.maxRank || 'unrated')})\n\n` +
+              `💡 Enroll in classroom to track submissions: <code>/join ${escapeHtml(u.handle)}</code>`
           );
         } else {
-          await sendTelegramMessage(chatId, `❌ User "${handle}" not found.`);
+          await sendHtmlMessage(chatId, `❌ User "${escapeHtml(handle)}" not found.`);
         }
       } catch (err: any) {
-        await sendTelegramMessage(chatId, `❌ Error checking problems for "${handle}": ${err.message}`);
+        await sendHtmlMessage(chatId, `❌ Error checking problems: ${escapeHtml(err.message)}`);
       }
       return NextResponse.json({ ok: true });
     }
 
-    // Shared Enrollment logic for /register, /add, /addstudent, /join, /enroll, and profile links
+    // 7. Enrollment Flow (/register, /add, /join, /enroll, profile URL)
     const isRegisterCommand = command === '/register';
     const isAddCommand = ['/add', '/addstudent'].includes(command);
     const isJoinCommand = ['/join', '/enroll'].includes(command);
     const isProfileUrl = text.includes('codeforces.com/profile/');
 
     if (isRegisterCommand || isAddCommand || isJoinCommand || isProfileUrl) {
-      // If user typed /register or /join without arguments, trigger guided interactive registration
       if ((isRegisterCommand || isJoinCommand) && args.length === 0 && !isProfileUrl) {
-        await startRegistration(chatId, firstName);
+        await startRegistration(chatId, fromId, isGroupChat, firstName);
         return NextResponse.json({ ok: true });
       }
 
@@ -1278,16 +1920,13 @@ Choose an option below to get started:`;
 
       if (isProfileUrl) {
         const urlMatch = text.match(/codeforces\.com\/profile\/([a-zA-Z0-9_\-\.]+)/i);
-        if (urlMatch) {
-          handleCandidate = urlMatch[1];
-        }
-        remainingArgs = args.filter((a: string) => !a.includes('codeforces.com/profile/'));
+        if (urlMatch) handleCandidate = urlMatch[1];
+        remainingArgs = args.filter((a) => !a.includes('codeforces.com/profile/'));
       } else {
         handleCandidate = (args[0] || '').replace(/^@/, '');
         remainingArgs = args.slice(1);
       }
 
-      // Check if last argument is an age number (e.g. "17")
       let ageCandidate: number | undefined = undefined;
       if (remainingArgs.length > 0) {
         const lastArg = remainingArgs[remainingArgs.length - 1];
@@ -1300,39 +1939,36 @@ Choose an option below to get started:`;
         }
       }
 
-      let customNameCandidate = remainingArgs.join(' ').trim();
-      const rawHandle = handleCandidate.replace('@', '').trim();
+      const customNameCandidate = remainingArgs.join(' ').trim();
+      const rawHandle = handleCandidate.replace(/^@/, '').trim();
 
       if (!rawHandle) {
-        await startRegistration(chatId, firstName);
+        await startRegistration(chatId, fromId, isGroupChat, firstName);
         return NextResponse.json({ ok: true });
       }
 
-      // Check if student already enrolled
-      const existingStudents = serverStore.getStudents();
-      const alreadyJoined = existingStudents.find(
+      const alreadyJoined = students.find(
         (s) => s.codeforcesHandle.toLowerCase() === rawHandle.toLowerCase()
       );
-
       if (alreadyJoined) {
-        await sendTelegramMessage(
+        await sendHtmlMessage(
           chatId,
-          `ℹ️ *@${rawHandle}* (${alreadyJoined.name}) is already enrolled!\n\n` +
-            `⭐ Rating: *${alreadyJoined.stats?.rating || 'Unrated'}* (${alreadyJoined.stats?.rank || 'unrated'})\n` +
-            `✅ Solved: *${alreadyJoined.stats?.solvedCount || 0}* problems\n\n` +
-            `🔗 [View Student Profile](${WEB_URL}/students/${alreadyJoined.id})`
+          `ℹ️ <b>@${escapeHtml(rawHandle)}</b> (${escapeHtml(alreadyJoined.name)}) is already enrolled!\n\n` +
+            `⭐ Rating: <b>${escapeHtml(alreadyJoined.stats?.rating || 'Unrated')}</b> (${escapeHtml(alreadyJoined.stats?.rank || 'unrated')})\n` +
+            `✅ Solved: <b>${alreadyJoined.stats?.solvedCount || 0}</b> problems\n\n` +
+            `🔗 <a href="${escapeHtml(webUrl)}/students/${escapeHtml(alreadyJoined.id)}">View Student Profile</a>`
         );
         return NextResponse.json({ ok: true });
       }
 
-      await sendTelegramMessage(chatId, `⏳ Verifying handle \`@${rawHandle}\` on Codeforces...`);
+      await sendHtmlMessage(chatId, `⏳ Verifying handle <code>@${escapeHtml(rawHandle)}</code> on Codeforces...`);
 
       try {
         const users = await fetchCF<any[]>('user.info', { handles: rawHandle });
         if (!users || users.length === 0) {
-          await sendTelegramMessage(
+          await sendHtmlMessage(
             chatId,
-            `❌ Codeforces user \`@${rawHandle}\` not found. Please double-check handle spelling.`
+            `❌ Codeforces user <code>@${escapeHtml(rawHandle)}</code> not found. Please check spelling.`
           );
           return NextResponse.json({ ok: true });
         }
@@ -1340,19 +1976,18 @@ Choose an option below to get started:`;
         const u = users[0];
         let studentName = customNameCandidate;
         if (!studentName) {
-          if (u.firstName && u.lastName) {
-            studentName = `${u.firstName} ${u.lastName}`.trim();
-          } else if (u.firstName) {
-            studentName = u.firstName.trim();
-          } else {
-            studentName = u.handle;
-          }
+          if (u.firstName && u.lastName) studentName = `${u.firstName} ${u.lastName}`.trim();
+          else if (u.firstName) studentName = u.firstName.trim();
+          else studentName = u.handle;
         }
 
-        // Fetch solved count
         let solvedCount = 0;
         try {
-          const subs = await fetchCF<any[]>('user.status', { handle: u.handle, from: '1', count: '1000' });
+          const subs = await fetchCF<any[]>('user.status', {
+            handle: u.handle,
+            from: '1',
+            count: '1000',
+          });
           const solvedSet = new Set<string>();
           subs.forEach((s: any) => {
             if (s.verdict === 'OK' && s.problem) {
@@ -1364,7 +1999,6 @@ Choose an option below to get started:`;
           solvedCount = 0;
         }
 
-        // Save session in confirmation step
         const session: RegistrationSession = {
           step: 'waiting_confirmation',
           name: studentName,
@@ -1374,23 +2008,62 @@ Choose an option below to get started:`;
           solvedCount,
           updatedAt: Date.now(),
         };
-        serverStore.setRegistrationSession(chatId, session);
-
-        // Display confirmation card so user/teacher confirms
+        await serverStore.setRegistrationSessionAsync(sKey, session);
         await sendConfirmationCard(chatId, session);
       } catch (err: any) {
-        await sendTelegramMessage(chatId, `❌ Failed to lookup student: ${err.message}`);
+        await sendHtmlMessage(chatId, `❌ Failed to lookup student: ${escapeHtml(err.message)}`);
       }
       return NextResponse.json({ ok: true });
     }
 
-    // Natural Language AI Fallback
-    // If the message is not a recognized slash command, let the AI assistant process it!
-    const aiResponse = await callAI(text);
-    await sendTelegramMessage(chatId, aiResponse);
+    // 8. AI Assistant (/ai, /ask, or private-chat natural language, or group @mention)
+    const isExplicitAi = command === '/ai' || command === '/ask';
+    const isGroupMention =
+      isGroupChat &&
+      (text.toLowerCase().includes('@codeforcesstudents_bot') ||
+        message.reply_to_message?.from?.username?.toLowerCase() === 'codeforcesstudents_bot');
+
+    if (isGroupChat && !isExplicitAi && !isGroupMention) {
+      // Never spam regular conversation in Telegram group chats
+      return NextResponse.json({ ok: true });
+    }
+
+    const aiPrompt = isExplicitAi
+      ? args.join(' ').trim()
+      : text.replace(/@codeforcesstudents_bot/gi, '').trim();
+
+    if (isExplicitAi && !aiPrompt) {
+      await sendHtmlMessage(
+        chatId,
+        `💬 <b>Ask me anything!</b>\n\nUsage: <code>/ai &lt;your question&gt;</code>\n\n<i>Example:</i> <code>/ai How to explain binary search to students?</code>`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!aiPrompt) {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!isTeacher && fromId) {
+      const rl = await serverStore.checkAndIncrementAiRateLimit(fromId, 10);
+      if (!rl.allowed) {
+        await sendHtmlMessage(
+          chatId,
+          `⏳ Hourly AI question limit reached (10/hour). You can still use <code>/me</code>, <code>/potd</code>, <code>/hint</code>, or <code>/leaderboard</code> anytime!`
+        );
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    await sendHtmlMessage(chatId, `🧠 <b>Thinking...</b>`);
+    const contextText = await buildAIClassroomContext();
+    const aiReply = await callClassroomAI(aiPrompt, contextText, () =>
+      deterministicAIFallback(aiPrompt, webUrl)
+    );
+    await sendHtmlMessage(chatId, aiReply);
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     console.error('Webhook error:', err);
-    return NextResponse.json({ ok: true }); // Always return 200 OK to Telegram
+    return NextResponse.json({ ok: true }); // Always acknowledge Telegram with 200 OK
   }
 }

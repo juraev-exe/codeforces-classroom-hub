@@ -156,6 +156,9 @@ export interface Student {
   age?: number | null;
   telegramUsername?: string | null;
   telegramChatId?: string | number | null;
+  potdStreak?: number;
+  lastPotdDate?: string | null;
+  notifyEnabled?: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -388,6 +391,54 @@ export interface TeacherDashboardResponse {
   upcomingContests: ContestRecord[];
 }
 
+export interface AICoachProblemRecommendation {
+  problemId: string;
+  contestId?: number;
+  index: string;
+  name: string;
+  rating: number;
+  tags: string[];
+  url: string;
+  difficultyTier: 'warmup' | 'target' | 'stretch';
+  reason: string;
+}
+
+export interface AICoachWeaknessAnalysis {
+  topic: string;
+  successRate: number;
+  totalAttempts: number;
+  solvedCount: number;
+  failedCount: number;
+  weaknessScore?: number;
+  severity: 'critical' | 'moderate' | 'minor';
+}
+
+export interface AICoachMomentumMetrics {
+  ratingDeltaLast5: number;
+  ratingSlopePerContest: number;
+  solved7d: number;
+  solved14d: number;
+  solved30d: number;
+  tleRate: number;
+  waRate: number;
+  primaryErrorMode: 'tle_heavy' | 'wa_early' | 'balanced' | 'none';
+}
+
+export interface AICoachStudentDiagnostic {
+  studentId: string;
+  handle: string;
+  name: string;
+  currentRating: number;
+  performanceTrend: 'improving' | 'stable' | 'declining' | 'unrated_active' | 'inactive';
+  accuracyRate: number;
+  momentum?: AICoachMomentumMetrics;
+  weaknesses: AICoachWeaknessAnalysis[];
+  strengths: string[];
+  recommendations: AICoachProblemRecommendation[];
+  coachingFeedback: string;
+  generatedAt: string;
+}
+
 export interface StudentDetailResponse {
   student: Student;
   stats: StudentStats | null;
@@ -396,6 +447,7 @@ export interface StudentDetailResponse {
   tagDistribution: Array<{ tag: string; count: number }>;
   difficultyDistribution: Array<{ range: string; count: number }>;
   contestParticipation: ContestParticipationRecord[];
+  aiDiagnostic?: AICoachStudentDiagnostic;
 }
 
 export interface SyncResult {

@@ -10,11 +10,11 @@ export async function GET(
 ) {
   try {
     await serverStore.syncFromSupabase().catch(() => {});
-    const student = serverStore.getStudentById(params.id);
-    if (!student) {
+    const detail = serverStore.getStudentDetail(params.id);
+    if (!detail) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
-    return NextResponse.json(student);
+    return NextResponse.json(detail);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

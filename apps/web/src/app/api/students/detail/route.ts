@@ -11,11 +11,12 @@ export async function GET(req: Request) {
     if (!id) {
       return NextResponse.json({ error: 'ID parameter is required' }, { status: 400 });
     }
-    const student = serverStore.getStudentById(id);
-    if (!student) {
+    await serverStore.syncFromSupabase().catch(() => {});
+    const detail = serverStore.getStudentDetail(id);
+    if (!detail) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
-    return NextResponse.json(student);
+    return NextResponse.json(detail);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

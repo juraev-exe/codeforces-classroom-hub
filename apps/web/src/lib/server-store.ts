@@ -1,6 +1,17 @@
+import os from 'os';
 import fs from 'fs';
 import path from 'path';
 import { supabase } from './supabase';
+import {
+  escapeHtml,
+  getDailyPotd,
+  getSolvedProblemKeySet,
+  getTashkentDateParts,
+  getWebUrl,
+  parseIdList,
+  sendHtmlMessage,
+} from './telegram-utils';
+import { diagnoseStudentSync, parseSafeTags } from './ai-coach/ai-coach.service';
 import type {
   Assignment,
   AssignmentProblem,
@@ -11,6 +22,11 @@ import type {
   LeaderboardMetric,
   DensityMode,
   PotdTarget,
+  Student,
+  StudentDetailResponse,
+  CFRatingChange,
+  SubmissionRecord,
+  ContestParticipationRecord,
 } from '@cf-hub/types';
 
 export type { AppSettings, BrandTheme, LeaderboardMetric, DensityMode, PotdTarget };
@@ -48,6 +64,9 @@ export interface StudentData {
   age?: number;
   telegramChatId?: number | string;
   telegramUsername?: string;
+  potdStreak?: number;
+  lastPotdDate?: string;
+  notifyEnabled?: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -57,16 +76,19 @@ export interface StudentData {
 }
 
 function getStorageFile(): string {
-  // First, prefer local project workspace if exists
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), 'cf_hub_store_v1.json');
+  }
   const localFile = path.resolve(process.cwd(), 'classroom_data.json');
   try {
     if (fs.existsSync(localFile)) {
+      fs.accessSync(localFile, fs.constants.W_OK);
       return localFile;
     }
     fs.writeFileSync(localFile, '', { flag: 'a' });
     return localFile;
   } catch {
-    return path.join(process.env.TEMP || process.env.TMP || '/tmp', 'cf_hub_store_v1.json');
+    return path.join(os.tmpdir(), 'cf_hub_store_v1.json');
   }
 }
 
@@ -241,18 +263,20 @@ interface StoreSchema {
 function loadStore(): StoreSchema {
   try {
     if (fs.existsSync(STORAGE_FILE)) {
-      const data = fs.readFileSync(STORAGE_FILE, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed.classes) && Array.isArray(parsed.students)) {
-        return {
-          classes: parsed.classes,
-          students: parsed.students,
-          settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
-          registrationSessions: parsed.registrationSessions || {},
-          assignments: Array.isArray(parsed.assignments)
-            ? parsed.assignments
-            : [...DEFAULT_ASSIGNMENTS],
-        };
+      const data = fs.readFileSync(STORAGE_FILE, 'utf-8').trim();
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed.classes) && Array.isArray(parsed.students)) {
+          return {
+            classes: parsed.classes,
+            students: parsed.students,
+            settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+            registrationSessions: parsed.registrationSessions || {},
+            assignments: Array.isArray(parsed.assignments)
+              ? parsed.assignments
+              : [...DEFAULT_ASSIGNMENTS],
+          };
+        }
       }
     }
   } catch (err) {
@@ -275,25 +299,52 @@ function saveStore(data: StoreSchema) {
   }
 }
 
+export interface BotConfig {
+  adminIds: string[];
+  groupIds: string[];
+  assignments?: Assignment[];
+}
+
 // In-memory cache
 let memoryStore = loadStore();
+let supabaseHydrated = false;
+let cachedBotConfig: BotConfig | null = null;
 
 export async function sendTelegramNotification(
   text: string,
-  customChatId?: string
-): Promise<{ success: boolean; error?: string }> {
+  customChatId?: string,
+  options?: { includeGroups?: boolean; extra?: Record<string, any> }
+): Promise<{ success: boolean; error?: string; sentCount?: number }> {
   const settings = { ...DEFAULT_SETTINGS, ...(memoryStore.settings || {}) };
   const token = process.env.TELEGRAM_BOT_TOKEN || settings.telegramBotToken || '';
   if (!token) {
     return { success: false, error: 'Telegram bot token is not configured' };
   }
-  const chatIds = customChatId
-    ? [customChatId]
-    : (settings.telegramAdminIds || process.env.TELEGRAM_ADMIN_IDS || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
 
+  let botConfig: BotConfig = cachedBotConfig || { adminIds: [], groupIds: [] };
+  if (!cachedBotConfig && !customChatId) {
+    try {
+      botConfig = await serverStore.getBotConfig();
+    } catch {}
+  }
+
+  const recipientSet = new Set<string>();
+  if (customChatId) {
+    recipientSet.add(String(customChatId).trim());
+  } else {
+    for (const id of parseIdList(process.env.TELEGRAM_ADMIN_IDS)) recipientSet.add(id);
+    for (const id of parseIdList(settings.telegramAdminIds)) recipientSet.add(id);
+    for (const id of botConfig.adminIds || []) {
+      if (id) recipientSet.add(String(id).trim());
+    }
+    if (options?.includeGroups) {
+      for (const gid of botConfig.groupIds || []) {
+        if (gid) recipientSet.add(String(gid).trim());
+      }
+    }
+  }
+
+  const chatIds = Array.from(recipientSet).filter(Boolean);
   if (chatIds.length === 0) {
     return { success: false, error: 'No Telegram recipient chat ID configured' };
   }
@@ -302,31 +353,17 @@ export async function sendTelegramNotification(
   let delivered = 0;
 
   for (const chatId of chatIds) {
-    try {
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          parse_mode: 'Markdown',
-          disable_web_page_preview: false,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        lastError = data.description || `HTTP ${res.status}`;
-      } else {
-        delivered++;
-      }
-    } catch (e: any) {
-      lastError = e.message;
+    const res = await sendHtmlMessage(chatId, text, options?.extra || {}, token);
+    if (!res.ok) {
+      lastError = res.description || 'Failed to dispatch Telegram message';
+    } else {
+      delivered++;
     }
   }
 
   return delivered > 0
-    ? { success: true }
-    : { success: false, error: lastError || 'Failed to dispatch Telegram message' };
+    ? { success: true, sentCount: delivered }
+    : { success: false, error: lastError || 'Failed to dispatch Telegram message', sentCount: 0 };
 }
 
 export async function fetchCF<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
@@ -352,10 +389,223 @@ export async function fetchCF<T>(endpoint: string, params: Record<string, string
 }
 
 export const serverStore = {
+  async getBotState<T = any>(key: string): Promise<T | null> {
+    try {
+      const { data, error } = await supabase
+        .from('telegram_state')
+        .select('value')
+        .eq('key', key)
+        .maybeSingle();
+      if (error) {
+        console.warn(`[telegram_state] get(${key}) error:`, error.message);
+        return null;
+      }
+      return (data?.value as T) ?? null;
+    } catch (err: any) {
+      console.warn(`[telegram_state] get(${key}) exception:`, err?.message || err);
+      return null;
+    }
+  },
+
+  async setBotState<T = any>(key: string, value: T): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('telegram_state')
+        .upsert(
+          { key, value: value as any, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      if (error) {
+        console.error(`[telegram_state] set(${key}) error:`, error.message);
+      }
+    } catch (err: any) {
+      console.error(`[telegram_state] set(${key}) exception:`, err?.message || err);
+    }
+  },
+
+  async deleteBotState(key: string): Promise<void> {
+    try {
+      const { error } = await supabase.from('telegram_state').delete().eq('key', key);
+      if (error) {
+        console.warn(`[telegram_state] delete(${key}) error:`, error.message);
+      }
+    } catch (err: any) {
+      console.warn(`[telegram_state] delete(${key}) exception:`, err?.message || err);
+    }
+  },
+
+  async getBotConfig(): Promise<BotConfig> {
+    const remote = await this.getBotState<Partial<BotConfig>>('bot_config');
+    const merged: BotConfig = {
+      adminIds: Array.isArray(remote?.adminIds) ? remote!.adminIds.map(String) : [],
+      groupIds: Array.isArray(remote?.groupIds) ? remote!.groupIds.map(String) : [],
+      assignments: Array.isArray(remote?.assignments) ? remote!.assignments : undefined,
+    };
+    cachedBotConfig = merged;
+    if (merged.assignments && merged.assignments.length > 0) {
+      memoryStore.assignments = merged.assignments;
+    }
+    return merged;
+  },
+
+  async saveBotConfig(partial: Partial<BotConfig>): Promise<BotConfig> {
+    const current = cachedBotConfig || (await this.getBotConfig());
+    const next: BotConfig = {
+      adminIds: partial.adminIds ?? current.adminIds ?? [],
+      groupIds: partial.groupIds ?? current.groupIds ?? [],
+      assignments: partial.assignments ?? current.assignments,
+    };
+    cachedBotConfig = next;
+    await this.setBotState('bot_config', next);
+    return next;
+  },
+
+  async getSentAlerts(): Promise<Set<string>> {
+    const arr = await this.getBotState<string[]>('sent_alerts');
+    const settings = this.getSettings();
+    const set = new Set<string>([
+      ...(Array.isArray(arr) ? arr.map(String) : []),
+      ...(settings.lastNotifiedContestIds || []).map(String),
+    ]);
+    return set;
+  },
+
+  async markAlertsSent(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const existing = await this.getBotState<string[]>('sent_alerts');
+    const list = Array.isArray(existing) ? existing.map(String) : [];
+    const seen = new Set(list);
+    for (const k of keys) {
+      if (!seen.has(k)) {
+        seen.add(k);
+        list.push(k);
+      }
+    }
+    const capped = list.slice(-300);
+    await this.setBotState('sent_alerts', capped);
+  },
+
+  async checkAndIncrementAiRateLimit(
+    userId: string,
+    limitPerHour: number = 10
+  ): Promise<{ allowed: boolean; remaining: number }> {
+    const key = `ratelimit:${userId}`;
+    const now = Date.now();
+    const windowMs = 3600 * 1000;
+    const current = await this.getBotState<{ count: number; resetAt: number }>(key);
+    if (!current || typeof current.resetAt !== 'number' || now > current.resetAt) {
+      await this.setBotState(key, { count: 1, resetAt: now + windowMs });
+      return { allowed: true, remaining: Math.max(0, limitPerHour - 1) };
+    }
+    if (current.count >= limitPerHour) {
+      return { allowed: false, remaining: 0 };
+    }
+    const nextCount = current.count + 1;
+    await this.setBotState(key, { count: nextCount, resetAt: current.resetAt });
+    return { allowed: true, remaining: Math.max(0, limitPerHour - nextCount) };
+  },
+
+  async getRegistrationSessionAsync(chatId: string | number): Promise<RegistrationSession | null> {
+    const key = `session:${String(chatId)}`;
+    const remote = await this.getBotState<RegistrationSession>(key);
+    const session = remote || this.getRegistrationSession(chatId);
+    if (!session) return null;
+    if (Date.now() - session.updatedAt > 30 * 60 * 1000) {
+      await this.clearRegistrationSessionAsync(chatId);
+      return null;
+    }
+    return session;
+  },
+
+  async setRegistrationSessionAsync(
+    chatId: string | number,
+    session: RegistrationSession
+  ): Promise<void> {
+    const stamped: RegistrationSession = { ...session, updatedAt: Date.now() };
+    this.setRegistrationSession(chatId, stamped);
+    await this.setBotState(`session:${String(chatId)}`, stamped);
+  },
+
+  async clearRegistrationSessionAsync(chatId: string | number): Promise<void> {
+    this.clearRegistrationSession(chatId);
+    await this.deleteBotState(`session:${String(chatId)}`);
+  },
+
+  async linkStudentTelegram(
+    studentId: string,
+    chatId: string | number,
+    username?: string
+  ): Promise<void> {
+    const student = memoryStore.students.find((s) => s.id === studentId);
+    const chatStr = String(chatId);
+    const cleanUser = username ? username.replace(/^@/, '').trim() : undefined;
+    if (student) {
+      student.telegramChatId = chatStr;
+      if (cleanUser) student.telegramUsername = cleanUser;
+      student.updatedAt = new Date().toISOString();
+      saveStore(memoryStore);
+    }
+    try {
+      const patch: {
+        telegram_chat_id: string;
+        updated_at: string;
+        telegram_username?: string;
+      } = {
+        telegram_chat_id: chatStr,
+        updated_at: new Date().toISOString(),
+      };
+      if (cleanUser) patch.telegram_username = cleanUser;
+      const { error } = await supabase.from('students').update(patch).eq('id', studentId);
+      if (error) console.warn('[Supabase linkStudentTelegram] Error:', error.message);
+    } catch (err: any) {
+      console.warn('[Supabase linkStudentTelegram] Exception:', err?.message || err);
+    }
+  },
+
+  async recordPotdSolve(
+    studentId: string,
+    dateStr: string
+  ): Promise<{ streak: number; alreadyCounted: boolean }> {
+    const student = memoryStore.students.find((s) => s.id === studentId);
+    if (!student) return { streak: 1, alreadyCounted: false };
+
+    if (student.lastPotdDate === dateStr) {
+      return { streak: student.potdStreak || 1, alreadyCounted: true };
+    }
+
+    const prevDateMs = Date.parse(`${dateStr}T00:00:00Z`) - 86400000;
+    const yesterdayStr = new Date(prevDateMs).toISOString().slice(0, 10);
+    const nextStreak =
+      student.lastPotdDate === yesterdayStr ? (student.potdStreak || 0) + 1 : 1;
+
+    student.potdStreak = nextStreak;
+    student.lastPotdDate = dateStr;
+    student.updatedAt = new Date().toISOString();
+    saveStore(memoryStore);
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({
+          potd_streak: nextStreak,
+          last_potd_date: dateStr,
+          updated_at: student.updatedAt,
+        })
+        .eq('id', studentId);
+      if (error) console.warn('[Supabase recordPotdSolve] Error:', error.message);
+    } catch (err: any) {
+      console.warn('[Supabase recordPotdSolve] Exception:', err?.message || err);
+    }
+
+    return { streak: nextStreak, alreadyCounted: false };
+  },
+
   async syncFromSupabase(): Promise<void> {
     try {
       const { data, error } = await supabase.from('students').select('*');
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        console.warn('[Supabase Sync] Students query error:', error.message);
+      } else if (Array.isArray(data)) {
         if (data.length > 0) {
           const fetched: StudentData[] = data.map((row: any) => ({
             id: row.id,
@@ -367,6 +617,9 @@ export const serverStore = {
             age: row.age ? Number(row.age) : undefined,
             telegramChatId: row.telegram_chat_id || row.telegramChatId || undefined,
             telegramUsername: row.telegram_username || row.telegramUsername || undefined,
+            potdStreak: row.potd_streak !== undefined && row.potd_streak !== null ? Number(row.potd_streak) : 0,
+            lastPotdDate: row.last_potd_date || undefined,
+            notifyEnabled: row.notify_enabled ?? true,
             active: row.active ?? true,
             createdAt: row.created_at || row.createdAt || new Date().toISOString(),
             updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
@@ -376,11 +629,12 @@ export const serverStore = {
           }));
 
           memoryStore.students = fetched;
+          supabaseHydrated = true;
           saveStore(memoryStore);
         } else {
           // If Supabase table exists but is empty, seed initial teacher student
           for (const s of INITIAL_STUDENTS) {
-            await supabase.from('students').upsert({
+            const { error: seedErr } = await supabase.from('students').upsert({
               id: s.id,
               name: s.name,
               codeforces_handle: s.codeforcesHandle,
@@ -394,9 +648,13 @@ export const serverStore = {
               created_at: s.createdAt,
               updated_at: s.updatedAt,
             }, { onConflict: 'codeforces_handle' });
+            if (seedErr) console.warn('[Supabase Seed] Error:', seedErr.message);
           }
         }
       }
+
+      // Hydrate durable Telegram bot config & assignments
+      await this.getBotConfig();
     } catch (err) {
       console.warn('[Supabase Sync] Warning:', err);
     }
@@ -429,7 +687,9 @@ export const serverStore = {
   },
 
   getStudents(classId?: string, search?: string): StudentData[] {
-    memoryStore = loadStore();
+    if (!supabaseHydrated) {
+      memoryStore = loadStore();
+    }
     let list = memoryStore.students;
     if (classId) {
       list = list.filter((s) => s.classId === classId);
@@ -446,12 +706,169 @@ export const serverStore = {
   },
 
   getStudentById(id: string): StudentData | null {
+    if (!supabaseHydrated && memoryStore.students.length === 0) {
+      memoryStore = loadStore();
+    }
     const q = id.toLowerCase();
     return (
       memoryStore.students.find(
         (s) => s.id === id || s.codeforcesHandle.toLowerCase() === q
       ) || null
     );
+  },
+
+  getStudentDetail(id: string): (StudentDetailResponse & Record<string, any>) | null {
+    const raw = this.getStudentById(id);
+    if (!raw) return null;
+
+    const studentObj: Student = {
+      id: raw.id,
+      name: raw.name,
+      codeforcesHandle: raw.codeforcesHandle,
+      classId: raw.classId,
+      className: raw.className,
+      group: raw.group ?? null,
+      age: raw.age ?? null,
+      telegramUsername: raw.telegramUsername ?? null,
+      telegramChatId: raw.telegramChatId ?? null,
+      potdStreak: raw.potdStreak ?? 0,
+      lastPotdDate: raw.lastPotdDate ?? null,
+      notifyEnabled: raw.notifyEnabled ?? true,
+      active: raw.active,
+      createdAt: raw.createdAt,
+      updatedAt: raw.updatedAt,
+      stats: raw.stats,
+    };
+
+    const rawCps = Array.isArray(raw.contestParticipations) ? raw.contestParticipations : [];
+    const ratingHistory: CFRatingChange[] = rawCps
+      .map((cp: any, idx: number) => {
+        const startIso = cp.ratingUpdateTime || cp.contest?.startTime || '';
+        const parsedSec = startIso ? Math.floor(new Date(startIso).getTime() / 1000) : 0;
+        const tsSeconds =
+          Number(cp.ratingUpdateTimeSeconds) ||
+          (Number.isFinite(parsedSec) && parsedSec > 0 ? parsedSec : idx + 1);
+        return {
+          contestId: Number(cp.contestId || cp.contest?.id || idx + 1),
+          contestName: String(cp.contest?.name || cp.contestName || `Contest #${cp.contestId || idx + 1}`),
+          handle: raw.codeforcesHandle,
+          rank: Number(cp.rank || 0),
+          ratingUpdateTimeSeconds: tsSeconds,
+          oldRating: Number(cp.oldRating ?? cp.ratingBefore ?? 0),
+          newRating: Number(cp.newRating ?? cp.ratingAfter ?? 0),
+        };
+      })
+      .sort((a, b) => a.ratingUpdateTimeSeconds - b.ratingUpdateTimeSeconds);
+
+    const contestParticipation: ContestParticipationRecord[] = ratingHistory.map((r) => ({
+      id: `cp-${r.contestId}-${raw.id}`,
+      contestId: String(r.contestId),
+      studentId: raw.id,
+      studentHandle: raw.codeforcesHandle,
+      studentName: raw.name,
+      rank: r.rank,
+      ratingBefore: r.oldRating,
+      ratingAfter: r.newRating,
+      ratingChange: r.newRating - r.oldRating,
+      problemsSolved: 0,
+    }));
+
+    const rawSubs = Array.isArray(raw.submissions) ? raw.submissions : [];
+    const solvedTagCounts = new Map<string, Set<string>>();
+    const solvedDifficultyProblems = new Map<string, number>();
+
+    const recentSubmissions: Array<SubmissionRecord & { problemId?: string }> = rawSubs
+      .filter((s: any) => s && typeof s === 'object')
+      .map((s: any, idx: number) => {
+        const contestId = s.contestId != null ? Number(s.contestId) : null;
+        const problemIndex = String(s.index || s.problemIndex || 'A');
+        const problemId =
+          s.problemId || (contestId ? `${contestId}${problemIndex}` : problemIndex);
+        const problemRatingRaw = Number(s.rating ?? s.problemRating ?? 0);
+        const problemRating =
+          Number.isFinite(problemRatingRaw) && problemRatingRaw > 0 ? problemRatingRaw : null;
+        const tags = parseSafeTags(s.tags);
+        const verdict = String(s.verdict || 'UNKNOWN');
+        const submittedAt =
+          s.submittedAt && !Number.isNaN(new Date(s.submittedAt).getTime())
+            ? new Date(s.submittedAt).toISOString()
+            : new Date(0).toISOString();
+
+        if (verdict === 'OK') {
+          const uniqueProbKey = `${contestId || '0'}-${problemIndex.toUpperCase()}`;
+          for (const tag of tags) {
+            const set = solvedTagCounts.get(tag) || new Set<string>();
+            set.add(uniqueProbKey);
+            solvedTagCounts.set(tag, set);
+          }
+          if (problemRating && !solvedDifficultyProblems.has(uniqueProbKey)) {
+            solvedDifficultyProblems.set(uniqueProbKey, problemRating);
+          }
+        }
+
+        return {
+          id: String(s.id || s.cfSubmissionId || `sub-${raw.id}-${idx}`),
+          studentId: raw.id,
+          studentHandle: raw.codeforcesHandle,
+          studentName: raw.name,
+          studentAvatar: raw.stats?.avatar,
+          cfSubmissionId: Number(s.cfSubmissionId || s.id || idx + 1),
+          contestId,
+          problemId,
+          problemIndex,
+          problemName: String(s.problemName || `Problem ${problemId}`),
+          problemRating,
+          tags,
+          verdict,
+          language: String(s.language || s.programmingLanguage || 'C++'),
+          submittedAt,
+          timeConsumedMillis: Number(s.timeConsumedMillis || 0),
+          memoryConsumedBytes: Number(s.memoryConsumedBytes || 0),
+          passedTestCount: Number(s.passedTestCount ?? s.passededTestCount ?? 0),
+        };
+      })
+      .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+
+    const tagDistribution = Array.from(solvedTagCounts.entries())
+      .map(([tag, set]) => ({ tag, count: set.size }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .slice(0, 15);
+
+    const diffCounts: Record<string, number> = {
+      '800-999': 0,
+      '1000-1199': 0,
+      '1200-1399': 0,
+      '1400-1599': 0,
+      '1600-1899': 0,
+      '1900+': 0,
+    };
+    for (const r of solvedDifficultyProblems.values()) {
+      if (r < 1000) diffCounts['800-999']++;
+      else if (r < 1200) diffCounts['1000-1199']++;
+      else if (r < 1400) diffCounts['1200-1399']++;
+      else if (r < 1600) diffCounts['1400-1599']++;
+      else if (r < 1900) diffCounts['1600-1899']++;
+      else diffCounts['1900+']++;
+    }
+
+    const difficultyDistribution = Object.entries(diffCounts).map(([range, count]) => ({
+      range,
+      count,
+    }));
+
+    const aiDiagnostic = diagnoseStudentSync(raw);
+
+    return {
+      ...raw,
+      student: studentObj,
+      stats: raw.stats,
+      ratingHistory,
+      recentSubmissions,
+      tagDistribution,
+      difficultyDistribution,
+      contestParticipation,
+      aiDiagnostic,
+    };
   },
 
   async addStudent(data: {
@@ -579,6 +996,8 @@ export const serverStore = {
         class_name: newStudent.className,
         group: newStudent.group,
         active: newStudent.active,
+        notify_enabled: true,
+        potd_streak: 0,
         stats: newStudent.stats,
         submissions: newStudent.submissions || [],
         contest_participations: newStudent.contestParticipations || [],
@@ -588,7 +1007,18 @@ export const serverStore = {
       if (newStudent.age !== undefined) {
         supaPayload.age = newStudent.age;
       }
-      await supabase.from('students').upsert(supaPayload, { onConflict: 'codeforces_handle' });
+      if (newStudent.telegramChatId !== undefined) {
+        supaPayload.telegram_chat_id = String(newStudent.telegramChatId);
+      }
+      if (newStudent.telegramUsername) {
+        supaPayload.telegram_username = newStudent.telegramUsername.replace(/^@/, '');
+      }
+      const { error: supaUpsertErr } = await supabase
+        .from('students')
+        .upsert(supaPayload, { onConflict: 'codeforces_handle' });
+      if (supaUpsertErr) {
+        console.error('[Supabase Upsert] Error:', supaUpsertErr.message);
+      }
     } catch (supaErr) {
       console.warn('[Supabase Upsert] Warning:', supaErr);
     }
@@ -671,8 +1101,9 @@ export const serverStore = {
     const allStudents = memoryStore.students || [];
 
     return filtered.map((assign) => {
+      const hasMatchingClass = memoryStore.classes.some((c) => c.id === assign.classId);
       const classStudents = allStudents.filter(
-        (s) => s.active && (!assign.classId || s.classId === assign.classId)
+        (s) => s.active && (!assign.classId || !hasMatchingClass || s.classId === assign.classId)
       );
 
       const studentProgress: StudentAssignmentProgress[] = classStudents.map((st) => {
@@ -779,6 +1210,7 @@ export const serverStore = {
 
     memoryStore.assignments.unshift(newAssignment);
     saveStore(memoryStore);
+    await this.saveBotConfig({ assignments: memoryStore.assignments });
 
     const [withProgress] = serverStore.getAssignments().filter((a) => a.id === newAssignment.id);
     return withProgress || { ...newAssignment, studentProgress: [], completionRate: 0 };
@@ -790,6 +1222,7 @@ export const serverStore = {
     memoryStore.assignments = memoryStore.assignments.filter((a) => a.id !== id);
     if (memoryStore.assignments.length !== initialLen) {
       saveStore(memoryStore);
+      void this.saveBotConfig({ assignments: memoryStore.assignments });
       return true;
     }
     return false;
@@ -875,7 +1308,7 @@ export const serverStore = {
 
       // Update in Supabase
       try {
-        await supabase
+        const { error: syncErr } = await supabase
           .from('students')
           .update({
             stats: (student.stats as any),
@@ -884,6 +1317,9 @@ export const serverStore = {
             updated_at: new Date().toISOString(),
           })
           .eq('codeforces_handle', student.codeforcesHandle);
+        if (syncErr) {
+          console.warn('[Supabase syncStudent] Update error:', syncErr.message);
+        }
       } catch (e) {}
     } catch (err) {
       console.error('Error syncing student:', err);
@@ -892,7 +1328,9 @@ export const serverStore = {
   },
 
   async getTeacherDashboard(): Promise<any> {
-    memoryStore = loadStore();
+    if (!supabaseHydrated) {
+      memoryStore = loadStore();
+    }
     // Auto-sync only students who have no cached submissions (first load)
     // Uses a 5s timeout per student to avoid Vercel serverless timeout
     const allStudents = this.getStudents();
@@ -1082,17 +1520,26 @@ export const serverStore = {
     const sorted = [...students].sort(
       (a, b) => (b.stats?.rating || 0) - (a.stats?.rating || 0)
     );
-    return sorted.map((s, idx) => ({
-      rank: idx + 1,
-      studentId: s.id,
-      name: s.name,
-      handle: s.codeforcesHandle,
-      avatar: s.stats?.avatar || 'https://userpic.codeforces.org/no-avatar.jpg',
-      rating: s.stats?.rating || 0,
-      rankTitle: s.stats?.rank || 'unrated',
-      solvedCount: s.stats?.solvedCount || 0,
-      recentRatingChange: 0,
-    }));
+    return sorted.map((s, idx) => {
+      let recentDelta = 0;
+      if (Array.isArray(s.contestParticipations) && s.contestParticipations.length > 0) {
+        const lastCp = s.contestParticipations[s.contestParticipations.length - 1];
+        if (lastCp && typeof lastCp.newRating === 'number' && typeof lastCp.oldRating === 'number') {
+          recentDelta = lastCp.newRating - lastCp.oldRating;
+        }
+      }
+      return {
+        rank: idx + 1,
+        studentId: s.id,
+        name: s.name,
+        handle: s.codeforcesHandle,
+        avatar: s.stats?.avatar || 'https://userpic.codeforces.org/no-avatar.jpg',
+        rating: s.stats?.rating || 0,
+        rankTitle: s.stats?.rank || 'unrated',
+        solvedCount: s.stats?.solvedCount || 0,
+        recentRatingChange: recentDelta,
+      };
+    });
   },
 
   getAnalytics(classId?: string): any {
@@ -1923,11 +2370,19 @@ export const serverStore = {
     }
 
     const upcoming = await this.getUpcomingContests();
-    const notifiedIds = new Set((settings.lastNotifiedContestIds || []).map(String));
+    const sentAlerts = await this.getSentAlerts();
+    const botConfig = await this.getBotConfig();
+    const adminSet = new Set<string>([
+      ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+      ...parseIdList(settings.telegramAdminIds),
+      ...(botConfig.adminIds || []),
+      ...(botConfig.groupIds || []),
+    ]);
     const minutesThreshold = settings.contestAlertMinutesBefore || 30;
 
     const alerted: any[] = [];
     const skipped: any[] = [];
+    const newlySent: string[] = [];
     const now = Math.floor(Date.now() / 1000);
 
     for (const contest of upcoming) {
@@ -1939,57 +2394,431 @@ export const serverStore = {
       const durationMinutes = Math.floor((contest.durationSeconds % 3600) / 60);
       const durationStr = `${durationHours}h ${durationMinutes > 0 ? `${durationMinutes}m` : ''}`.trim();
 
-      const key2h = `${contestId}:2h`;
-      const keyUrgent = `${contestId}:urgent`;
+      const key2h = `alert:${contestId}:2h`;
+      const legacy2h = `${contestId}:2h`;
+      const keyUrgent = `alert:${contestId}:urgent`;
+      const legacyUrgent = `${contestId}:urgent`;
+
+      const dispatchToAll = async (html: string): Promise<boolean> => {
+        let delivered = false;
+        const adminRes = await sendTelegramNotification(html, undefined, { includeGroups: true });
+        if (adminRes.success) delivered = true;
+        for (const st of this.getStudents()) {
+          const cid = st.telegramChatId ? String(st.telegramChatId).trim() : '';
+          if (cid && st.active && st.notifyEnabled !== false && !adminSet.has(cid)) {
+            const res = await sendHtmlMessage(cid, html, {}, settings.telegramBotToken);
+            if (res.ok) delivered = true;
+          }
+        }
+        return delivered;
+      };
 
       // Tier 1: 2-hour advance reminder (90m - 135m before start)
       if (minutesRemaining >= 90 && minutesRemaining <= 135) {
-        if (!notifiedIds.has(key2h)) {
-          const message = 
-`🏆 *CODEFORCES ADVANCE CONTEST NOTICE* (2h Reminder)
+        if (!sentAlerts.has(key2h) && !sentAlerts.has(legacy2h)) {
+          const message =
+            `🏆 <b>CODEFORCES ADVANCE CONTEST NOTICE</b> (2h Reminder)\n\n` +
+            `<b>${escapeHtml(contest.name)}</b>\n\n` +
+            `⏰ Starts in: ~${minutesRemaining} minutes (~2 hours)\n` +
+            `⏱ Duration: ${escapeHtml(durationStr)}\n` +
+            `🔗 <a href="https://codeforces.com/contestRegistration/${escapeHtml(contestId)}">Contest Registration</a>\n\n` +
+            `Registration is open! Secure your spot now. 🚀`;
 
-*${contest.name}*
-
-⏰ Starts in: ~${minutesRemaining} minutes (~2 hours)
-⏱ Duration: ${durationStr}
-🔗 [Contest Registration](https://codeforces.com/contestRegistration/${contestId})
-
-Registration is open! Secure your spot now. 🚀`;
-
-          await sendTelegramNotification(message);
-          notifiedIds.add(key2h);
-          alerted.push({ contestId, tier: '2h', name: contest.name, minutesRemaining });
+          if (await dispatchToAll(message)) {
+            newlySent.push(key2h);
+            sentAlerts.add(key2h);
+            alerted.push({ contestId, tier: '2h', name: contest.name, minutesRemaining });
+          } else {
+            skipped.push({ contestId, name: contest.name, reason: 'No Telegram recipients delivered' });
+          }
         } else {
           skipped.push({ contestId, name: contest.name, reason: 'Already notified for 2h window' });
         }
-      } 
+      }
       // Tier 2: Urgent final reminder (~30m before start)
       else if (minutesRemaining > 0 && minutesRemaining <= minutesThreshold + 5) {
-        if (!notifiedIds.has(keyUrgent) && !notifiedIds.has(contestId)) {
-          const message = 
-`🚨 *CODEFORCES ROUND STARTING SOON* (Urgent Reminder)
+        if (
+          !sentAlerts.has(keyUrgent) &&
+          !sentAlerts.has(legacyUrgent) &&
+          !sentAlerts.has(contestId)
+        ) {
+          const message =
+            `🚨 <b>CODEFORCES ROUND STARTING SOON</b> (Urgent Reminder)\n\n` +
+            `<b>${escapeHtml(contest.name)}</b>\n\n` +
+            `⏰ Starts in: ~${minutesRemaining} minutes\n` +
+            `⏱ Duration: ${escapeHtml(durationStr)}\n` +
+            `🔗 <a href="https://codeforces.com/contestRegistration/${escapeHtml(contestId)}">Direct Contest Link</a>\n\n` +
+            `Warm up your IDE and test environment! Good luck to all students! ⚡`;
 
-*${contest.name}*
-
-⏰ Starts in: ~${minutesRemaining} minutes
-⏱ Duration: ${durationStr}
-🔗 [Direct Contest Link](https://codeforces.com/contestRegistration/${contestId})
-
-Warm up your IDE and test environment! Good luck to all students! ⚡`;
-
-          await sendTelegramNotification(message);
-          notifiedIds.add(keyUrgent);
-          notifiedIds.add(contestId);
-          alerted.push({ contestId, tier: 'urgent', name: contest.name, minutesRemaining });
+          if (await dispatchToAll(message)) {
+            newlySent.push(keyUrgent);
+            sentAlerts.add(keyUrgent);
+            alerted.push({ contestId, tier: 'urgent', name: contest.name, minutesRemaining });
+          } else {
+            skipped.push({ contestId, name: contest.name, reason: 'No Telegram recipients delivered' });
+          }
         } else {
           skipped.push({ contestId, name: contest.name, reason: 'Already notified for urgent window' });
         }
       } else {
-        skipped.push({ contestId, name: contest.name, reason: `${minutesRemaining}m remaining (outside alert windows)` });
+        skipped.push({
+          contestId,
+          name: contest.name,
+          reason: `${minutesRemaining}m remaining (outside alert windows)`,
+        });
       }
     }
 
-    this.updateSettings({ lastNotifiedContestIds: Array.from(notifiedIds) });
+    if (newlySent.length > 0) {
+      await this.markAlertsSent(newlySent);
+      this.updateSettings({ lastNotifiedContestIds: Array.from(sentAlerts).slice(-100) });
+    }
     return { alerted, skipped };
+  },
+
+  async checkPostContestDigests(): Promise<{ sent: any[]; checked: number }> {
+    const settings = this.getSettings();
+    if (!settings.ratingDigestEnabled) {
+      return { sent: [], checked: 0 };
+    }
+
+    const past = await this.getPastContests(5);
+    if (!past || past.length === 0) return { sent: [], checked: 0 };
+
+    const sentAlerts = await this.getSentAlerts();
+    const now = Date.now();
+    const eligible = past.filter((c) => {
+      const cid = String(c.codeforcesContestId || c.id);
+      if (sentAlerts.has(`digest:${cid}`)) return false;
+      const endMs = new Date(c.startTime).getTime() + (c.durationSeconds || 0) * 1000;
+      const endedAgoHours = (now - endMs) / 3600000;
+      return endedAgoHours >= 0 && endedAgoHours <= 72;
+    });
+
+    if (eligible.length === 0) {
+      return { sent: [], checked: past.length };
+    }
+
+    // Sync active students in batches of 2 (bounded timeout) so recent rating changes are fresh
+    const active = this.getStudents().filter((s) => s.active);
+    const withTimeout = (p: Promise<any>, ms: number) =>
+      Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+    for (let i = 0; i < active.length; i += 2) {
+      const batch = active.slice(i, i + 2);
+      await Promise.all(
+        batch.map((s) => withTimeout(this.syncStudent(s.id), 4000).catch(() => null))
+      );
+    }
+
+    const botConfig = await this.getBotConfig();
+    const adminSet = new Set<string>([
+      ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+      ...parseIdList(settings.telegramAdminIds),
+      ...(botConfig.adminIds || []),
+      ...(botConfig.groupIds || []),
+    ]);
+
+    const sent: any[] = [];
+    const newlySent: string[] = [];
+
+    for (const contest of eligible) {
+      const cidNum = Number(contest.codeforcesContestId || contest.id);
+      const cidStr = String(cidNum);
+      const participants: Array<{
+        student: StudentData;
+        rank: number;
+        oldRating: number;
+        newRating: number;
+        delta: number;
+      }> = [];
+
+      for (const st of this.getStudents().filter((s) => s.active)) {
+        const cp = (st.contestParticipations || []).find(
+          (p: any) => Number(p.contestId) === cidNum
+        );
+        if (cp) {
+          const oldR = Number(cp.oldRating || 0);
+          const newR = Number(cp.newRating || 0);
+          participants.push({
+            student: st,
+            rank: Number(cp.rank || 0),
+            oldRating: oldR,
+            newRating: newR,
+            delta: newR - oldR,
+          });
+        }
+      }
+
+      if (participants.length === 0) {
+        // Codeforces may not have published rating changes yet; retry on next cron run
+        continue;
+      }
+
+      participants.sort((a, b) => a.rank - b.rank);
+      const mvp = [...participants].sort((a, b) => b.delta - a.delta)[0];
+
+      let msg =
+        `📊 <b>Post-Contest Rating Digest</b>\n` +
+        `🏆 <b>${escapeHtml(contest.name)}</b>\n\n`;
+
+      participants.slice(0, 15).forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        const deltaStr = p.delta >= 0 ? `+${p.delta}` : `${p.delta}`;
+        const arrow = p.delta > 0 ? '📈' : p.delta < 0 ? '📉' : '➖';
+        msg +=
+          `${medal} <b>${escapeHtml(p.student.name)}</b> (<code>@${escapeHtml(p.student.codeforcesHandle)}</code>)\n` +
+          `   Rank #${p.rank} | ${p.oldRating} → <b>${p.newRating}</b> (${arrow} <b>${deltaStr}</b>)\n`;
+      });
+
+      if (mvp) {
+        const mvpDelta = mvp.delta >= 0 ? `+${mvp.delta}` : `${mvp.delta}`;
+        msg += `\n⭐ <b>Round MVP:</b> ${escapeHtml(mvp.student.name)} (${mvpDelta} rating)`;
+      }
+      msg += `\n\n🌐 <a href="${escapeHtml(getWebUrl())}/leaderboard">Open Live Leaderboard</a>`;
+
+      await sendTelegramNotification(msg, undefined, { includeGroups: true });
+      for (const p of participants) {
+        const cid = p.student.telegramChatId ? String(p.student.telegramChatId).trim() : '';
+        if (cid && p.student.notifyEnabled !== false && !adminSet.has(cid)) {
+          await sendHtmlMessage(cid, msg, {}, settings.telegramBotToken);
+        }
+      }
+
+      newlySent.push(`digest:${cidStr}`);
+      sent.push({ contestId: cidStr, name: contest.name, participantCount: participants.length });
+    }
+
+    if (newlySent.length > 0) {
+      await this.markAlertsSent(newlySent);
+    }
+
+    return { sent, checked: past.length };
+  },
+
+  async checkDailyPotdPush(): Promise<{ sent: boolean; problemKey?: string; reason?: string }> {
+    const settings = this.getSettings();
+    const { dateStr, hour } = getTashkentDateParts();
+    if (hour < 9) {
+      return { sent: false, reason: 'Before 09:00 Tashkent time' };
+    }
+
+    const dedupKey = `potd:${dateStr}`;
+    const sentAlerts = await this.getSentAlerts();
+    if (sentAlerts.has(dedupKey)) {
+      return { sent: false, reason: 'Already pushed today' };
+    }
+
+    const botConfig = await this.getBotConfig();
+    const studentsWithChat = this.getStudents().filter(
+      (s) => s.active && s.notifyEnabled !== false && s.telegramChatId
+    );
+    const adminIds = [
+      ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+      ...parseIdList(settings.telegramAdminIds),
+      ...(botConfig.adminIds || []),
+    ];
+
+    if (
+      (botConfig.groupIds || []).length === 0 &&
+      studentsWithChat.length === 0 &&
+      adminIds.length === 0
+    ) {
+      return { sent: false, reason: 'No recipients configured' };
+    }
+
+    const p = getDailyPotd(settings.potdRatingTarget || 'all', dateStr);
+    const webUrl = getWebUrl();
+    const msg =
+      `💡 <b>Daily Problem of the Day (${escapeHtml(dateStr)})</b>\n` +
+      `🏫 <i>${escapeHtml(settings.academyName || 'Codeforces Classroom Hub')}</i>\n\n` +
+      `🎯 <b>${escapeHtml(p.key)} — ${escapeHtml(p.name)}</b>\n` +
+      `★ <b>Difficulty Rating:</b> <code>${p.rating}</code>\n` +
+      `🏷️ <b>Tags:</b> ${p.tags.map((t) => `<code>${escapeHtml(t)}</code>`).join(', ')}\n\n` +
+      `Solve this today and tap <b>Verify My Solve</b> to keep your daily streak alive! 🔥`;
+
+    const extra = {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '🚀 Solve on Codeforces ↗️', url: p.url },
+            { text: '✅ Verify My Solve', callback_data: `cb_potd_verify:${p.contestId}:${p.index}:${dateStr}` },
+          ],
+          [
+            { text: '💡 Hint 1', callback_data: `cb_hint:${p.key}:1` },
+            { text: '🌐 Open Hub ↗️', url: webUrl },
+          ],
+        ],
+      },
+    };
+
+    const deliveredSet = new Set<string>([
+      ...adminIds,
+      ...(botConfig.groupIds || []),
+    ]);
+
+    await sendTelegramNotification(msg, undefined, { includeGroups: true, extra });
+    for (const st of studentsWithChat) {
+      const cid = String(st.telegramChatId).trim();
+      if (cid && !deliveredSet.has(cid)) {
+        await sendHtmlMessage(cid, msg, extra, settings.telegramBotToken);
+      }
+    }
+
+    await this.markAlertsSent([dedupKey]);
+    return { sent: true, problemKey: p.key };
+  },
+
+  async checkHomeworkDeadlines(): Promise<{ remindedAssignments: string[]; dmsSent: number }> {
+    const assignments = this.getAssignments();
+    if (!assignments || assignments.length === 0) {
+      return { remindedAssignments: [], dmsSent: 0 };
+    }
+
+    const sentAlerts = await this.getSentAlerts();
+    const settings = this.getSettings();
+    const botConfig = await this.getBotConfig();
+    const adminSet = new Set<string>([
+      ...parseIdList(process.env.TELEGRAM_ADMIN_IDS),
+      ...parseIdList(settings.telegramAdminIds),
+      ...(botConfig.adminIds || []),
+      ...(botConfig.groupIds || []),
+    ]);
+    const webUrl = getWebUrl();
+
+    const now = Date.now();
+    const remindedAssignments: string[] = [];
+    const newlySent: string[] = [];
+    let dmsSent = 0;
+
+    for (const a of assignments) {
+      if (!a.dueDate) continue;
+      const msLeft = new Date(a.dueDate).getTime() - now;
+      const hoursLeft = msLeft / 3600000;
+      const dedupKey = `hw24h:${a.id}`;
+      if (hoursLeft <= 0 || hoursLeft > 24 || sentAlerts.has(dedupKey)) {
+        continue;
+      }
+
+      const hRounded = Math.max(1, Math.round(hoursLeft));
+      const classMsg =
+        `⏰ <b>Homework Deadline Reminder (~${hRounded}h left)</b>\n\n` +
+        `📚 <b>${escapeHtml(a.title)}</b>\n` +
+        `📊 Class Completion: <b>${a.completionRate}%</b>\n` +
+        `🎯 Problems: ${a.problems
+          .map((p) => `<a href="${escapeHtml(p.url)}">${escapeHtml(p.id)}</a>`)
+          .join(', ')}\n\n` +
+        `🌐 <a href="${escapeHtml(webUrl)}/assignments">Open Assignments</a>`;
+
+      await sendTelegramNotification(classMsg, undefined, { includeGroups: true });
+
+      for (const st of this.getStudents()) {
+        const cid = st.telegramChatId ? String(st.telegramChatId).trim() : '';
+        if (!cid || !st.active || st.notifyEnabled === false || adminSet.has(cid)) continue;
+
+        const solvedKeys = getSolvedProblemKeySet(st);
+        const remaining = a.problems.filter(
+          (p) => !solvedKeys.has(`${p.contestId}${String(p.index).toUpperCase()}`)
+        );
+        if (remaining.length === 0) continue;
+
+        const dmMsg =
+          `⏰ <b>Homework Reminder (~${hRounded}h left)</b>\n\n` +
+          `Hey <b>${escapeHtml(st.name)}</b>! You still have <b>${remaining.length}</b> unsolved problem(s) in <b>${escapeHtml(a.title)}</b>:\n` +
+          remaining
+            .map((p) => `• <a href="${escapeHtml(p.url)}">${escapeHtml(p.id)} — ${escapeHtml(p.name)}</a>`)
+            .join('\n') +
+          `\n\n🌐 <a href="${escapeHtml(webUrl)}/assignments">View Assignments</a>`;
+
+        const res = await sendHtmlMessage(cid, dmMsg, {}, settings.telegramBotToken);
+        if (res.ok) dmsSent++;
+      }
+
+      newlySent.push(dedupKey);
+      remindedAssignments.push(a.id);
+    }
+
+    if (newlySent.length > 0) {
+      await this.markAlertsSent(newlySent);
+    }
+    return { remindedAssignments, dmsSent };
+  },
+
+  async checkWeeklyCoachDigest(): Promise<{ sent: boolean; weekKey?: string; reason?: string }> {
+    const { dayOfWeek, hour, isoWeekKey } = getTashkentDateParts();
+    // Sunday (0) at or after 18:00 UTC+5
+    if (dayOfWeek !== 0 || hour < 18) {
+      return { sent: false, reason: 'Outside Sunday >=18:00 Tashkent window' };
+    }
+
+    const dedupKey = `weekly:${isoWeekKey}`;
+    const sentAlerts = await this.getSentAlerts();
+    if (sentAlerts.has(dedupKey)) {
+      return { sent: false, reason: 'Already sent for this week' };
+    }
+
+    const active = this.getStudents().filter((s) => s.active);
+    if (active.length === 0) {
+      return { sent: false, reason: 'No active students' };
+    }
+
+    const now = Date.now();
+    const ms7d = 7 * 24 * 3600 * 1000;
+    const perStudent = active.map((st) => {
+      const recentOk = new Set<string>();
+      for (const s of st.submissions || []) {
+        if (s?.verdict !== 'OK') continue;
+        const t = s?.submittedAt ? new Date(s.submittedAt).getTime() : 0;
+        if (t > 0 && now - t <= ms7d) {
+          const pKey = s.contestId
+            ? `${s.contestId}${String(s.index || s.problemIndex || '').toUpperCase()}`
+            : String(s.problemId || '');
+          if (pKey) recentOk.add(pKey);
+        }
+      }
+      return { student: st, solved7d: recentOk.size };
+    });
+
+    const total7d = perStudent.reduce((acc, r) => acc + r.solved7d, 0);
+    const topSolvers = [...perStudent].sort((a, b) => b.solved7d - a.solved7d).slice(0, 5);
+    const inactive = perStudent.filter((r) => r.solved7d === 0);
+
+    const leaderboard = this.getLeaderboard();
+    const topClimber = [...leaderboard].sort(
+      (a, b) => (b.recentRatingChange || 0) - (a.recentRatingChange || 0)
+    )[0];
+
+    let msg =
+      `📅 <b>Weekly Coach Digest (${escapeHtml(isoWeekKey)})</b>\n\n` +
+      `👥 <b>Active Roster:</b> ${active.length} students\n` +
+      `✅ <b>7-Day Solves:</b> ${total7d} total problems\n\n` +
+      `🔥 <b>Top Weekly Solvers:</b>\n` +
+      topSolvers
+        .map(
+          (r, i) =>
+            `${i + 1}. <b>${escapeHtml(r.student.name)}</b> (@${escapeHtml(r.student.codeforcesHandle)}) — <b>${r.solved7d}</b> solved`
+        )
+        .join('\n');
+
+    if (topClimber && topClimber.recentRatingChange > 0) {
+      msg += `\n\n📈 <b>Top Rating Climber:</b> ${escapeHtml(topClimber.name)} (+${topClimber.recentRatingChange})`;
+    }
+
+    if (inactive.length > 0) {
+      msg +=
+        `\n\n⚠️ <b>Needs Check-in (0 solves in 7d):</b>\n` +
+        inactive
+          .map((r) => `• ${escapeHtml(r.student.name)} (@${escapeHtml(r.student.codeforcesHandle)})`)
+          .join('\n');
+    }
+
+    msg += `\n\n🌐 <a href="${escapeHtml(getWebUrl())}/analytics">Open Classroom Analytics</a>`;
+
+    const res = await sendTelegramNotification(msg);
+    if (res.success) {
+      await this.markAlertsSent([dedupKey]);
+      return { sent: true, weekKey: isoWeekKey };
+    }
+    return { sent: false, weekKey: isoWeekKey, reason: res.error || 'No admin chat IDs configured' };
   },
 };

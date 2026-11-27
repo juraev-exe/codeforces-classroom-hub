@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
-import { serverStore } from '@/lib/server-store';
+import { sendTelegramNotification, serverStore } from '@/lib/server-store';
+import { escapeHtml } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: Request) {
+async function runAutomation(req: Request) {
+  const prevHealth = (await serverStore.getBotState<any>('cron_health')) || {
+    consecutiveFailures: 0,
+  };
+
   try {
-    // If CRON_SECRET is configured, require Authorization header
     if (process.env.CRON_SECRET) {
       const auth = req.headers.get('authorization');
       if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -13,20 +17,102 @@ export async function GET(req: Request) {
       }
     }
 
-    // Sync state from Supabase
     await serverStore.syncFromSupabase();
 
-    // Check upcoming contests and send automated alerts to Telegram
-    const result = await serverStore.checkContestAlerts();
+    const safeRun = async <T>(name: string, fn: () => Promise<T>): Promise<T | { error: string }> => {
+      try {
+        return await fn();
+      } catch (e: any) {
+        const msg = e?.message || String(e);
+        console.error(`[Cron:${name}] Error:`, msg);
+        return { error: msg };
+      }
+    };
+
+    const [contestAlerts, ratingDigests, potdPush, homeworkReminders, weeklyDigest] =
+      await Promise.all([
+        safeRun('contestAlerts', () => serverStore.checkContestAlerts()),
+        safeRun('ratingDigests', () => serverStore.checkPostContestDigests()),
+        safeRun('potdPush', () => serverStore.checkDailyPotdPush()),
+        safeRun('homeworkReminders', () => serverStore.checkHomeworkDeadlines()),
+        safeRun('weeklyDigest', () => serverStore.checkWeeklyCoachDigest()),
+      ]);
+
+    const taskErrors = [
+      contestAlerts,
+      ratingDigests,
+      potdPush,
+      homeworkReminders,
+      weeklyDigest,
+    ]
+      .filter((r: any) => r && typeof r === 'object' && 'error' in r)
+      .map((r: any) => r.error);
+
+    const nowIso = new Date().toISOString();
+    if (taskErrors.length > 0) {
+      const consecutiveFailures = (prevHealth.consecutiveFailures || 0) + 1;
+      const errSummary = taskErrors.join('; ');
+      await serverStore.setBotState('cron_health', {
+        lastRunAt: nowIso,
+        lastSuccessAt: prevHealth.lastSuccessAt || null,
+        consecutiveFailures,
+        lastError: errSummary,
+      });
+
+      if (consecutiveFailures >= 3) {
+        await sendTelegramNotification(
+          `⚠️ <b>Telegram Cron Health Alert</b>\n\n` +
+            `Consecutive failures: <b>${consecutiveFailures}</b>\n` +
+            `Error: <code>${escapeHtml(errSummary)}</code>`
+        );
+      }
+    } else {
+      await serverStore.setBotState('cron_health', {
+        lastRunAt: nowIso,
+        lastSuccessAt: nowIso,
+        consecutiveFailures: 0,
+        lastError: null,
+      });
+    }
 
     return NextResponse.json({
       ok: true,
-      timestamp: new Date().toISOString(),
-      alerted: result.alerted || [],
-      skippedCount: result.skipped?.length || 0,
+      timestamp: nowIso,
+      alerted: (contestAlerts as any)?.alerted || [],
+      skippedCount: (contestAlerts as any)?.skipped?.length || 0,
+      contestAlerts,
+      ratingDigests,
+      potdPush,
+      homeworkReminders,
+      weeklyDigest,
     });
   } catch (err: any) {
-    console.error('Contest cron error:', err);
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+    const nowIso = new Date().toISOString();
+    const consecutiveFailures = (prevHealth.consecutiveFailures || 0) + 1;
+    const msg = err?.message || 'Unknown cron error';
+    console.error('Contest cron error:', msg);
+
+    await serverStore.setBotState('cron_health', {
+      lastRunAt: nowIso,
+      lastSuccessAt: prevHealth.lastSuccessAt || null,
+      consecutiveFailures,
+      lastError: msg,
+    });
+
+    if (consecutiveFailures >= 3) {
+      await sendTelegramNotification(
+        `🚨 <b>Telegram Cron Fatal Error</b>\n\nConsecutive failures: <b>${consecutiveFailures}</b>\n<code>${escapeHtml(msg)}</code>`
+      );
+    }
+
+    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  return runAutomation(req);
+}
+
+export async function POST(req: Request) {
+  return runAutomation(req);
 }

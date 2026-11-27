@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { serverStore, sendTelegramNotification } from '@/lib/server-store';
+import { escapeHtml, getWebUrl } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,15 +37,20 @@ export async function POST(req: Request) {
 
     if (notifyTelegram) {
       try {
-        const probText = assignment.problems.map((p) => `• [${p.id} - ${p.name}](${p.url})`).join('\n');
+        const webUrl = getWebUrl();
+        const probText = assignment.problems
+          .map((p) => `• <a href="${escapeHtml(p.url)}">${escapeHtml(p.id)} — ${escapeHtml(p.name)}</a>`)
+          .join('\n');
         const due = assignment.dueDate ? new Date(assignment.dueDate).toLocaleDateString() : 'No deadline';
         await sendTelegramNotification(
-          `📚 *New Classroom Assignment Assigned!*\n\n` +
-          `📝 *${assignment.title}*\n` +
-          (assignment.description ? `_${assignment.description}_\n\n` : '\n') +
-          `🎯 *Problems:*\n${probText}\n\n` +
-          `⏰ *Due Date:* ${due}\n` +
-          `🌐 Open Hub: https://codeforces-classroom-hub.vercel.app/assignments`
+          `📚 <b>New Classroom Assignment Assigned!</b>\n\n` +
+            `📝 <b>${escapeHtml(assignment.title)}</b>\n` +
+            (assignment.description ? `<i>${escapeHtml(assignment.description)}</i>\n\n` : '\n') +
+            `🎯 <b>Problems:</b>\n${probText}\n\n` +
+            `⏰ <b>Due Date:</b> ${escapeHtml(due)}\n` +
+            `🌐 <a href="${escapeHtml(webUrl)}/assignments">Open Assignments Hub</a>`,
+          undefined,
+          { includeGroups: true }
         );
       } catch (tgErr) {
         console.warn('Failed to dispatch telegram notification for assignment:', tgErr);
