@@ -16,6 +16,13 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getAuthHeaders } from '@/lib/api';
+import {
+  AppleGlassCard,
+  AppleTable,
+  AppleTableHeader,
+  AppleTableBody,
+  AppleTableRow,
+} from '@/components/apple';
 
 export default function TelegramBotPage() {
   const [webhookInfo, setWebhookInfo] = useState<any>(null);
@@ -72,7 +79,7 @@ export default function TelegramBotPage() {
       });
       const data = await res.json();
       if (data.success) {
-        triggerStatus('success', 'Ping notification dispatched successfully to Telegram! ✅');
+        triggerStatus('success', 'Ping notification dispatched successfully to Telegram!');
       } else {
         triggerStatus('error', data.error || 'Failed to dispatch test notification');
       }
@@ -119,7 +126,7 @@ export default function TelegramBotPage() {
       if (data.success) {
         triggerStatus(
           'success',
-          '24/7 Cloud Webhook & bot commands synced on Vercel! Works even with your PC turned off. 🚀'
+          '24/7 Cloud Webhook & bot commands synced on Vercel! Works even with your PC turned off.'
         );
         fetchWebhookInfo();
       } else {
@@ -137,6 +144,8 @@ export default function TelegramBotPage() {
   const commands = [
     { command: '/start', desc: 'Role-aware menu (Coach Cockpit, Student Stats, or Guest Welcome)' },
     { command: '/me', desc: 'Personal stats, POTD streak, weak tags, and 3-tier ZPD practice' },
+    { command: '/coach [handle]', desc: 'Full AI Coach diagnostic: momentum, Bayesian weaknesses, and coaching plan' },
+    { command: '/recommend [handle]', desc: '3-tier Zone of Proximal Development (Warmup, Target, Stretch) problem drills' },
     { command: '/progress [handle]', desc: 'Recent contest rating deltas & weakness analysis' },
     { command: '/potd', desc: 'Daily Problem of the Day with live Codeforces solve verifier' },
     { command: '/hint <problem>', desc: 'Progressive 3-stage problem hints (Intuition -> Algorithm -> Approach)' },
@@ -164,9 +173,10 @@ export default function TelegramBotPage() {
       <AnimatePresence>
         {statusMessage && (
           <motion.div
-            initial={{ opacity: 0, y: -16, scale: 0.95 }}
+            initial={{ opacity: 0, y: -12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.95 }}
+            exit={{ opacity: 0, y: -12, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
             className={`fixed top-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-2xl border text-xs font-semibold flex items-center gap-3 backdrop-blur-xl ${
               statusMessage.type === 'success'
                 ? 'bg-emerald-950/90 text-emerald-200 border-emerald-500/30'
@@ -187,12 +197,10 @@ export default function TelegramBotPage() {
       </AnimatePresence>
 
       {/* Top Header Card */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/[0.08] relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative space-y-1.5">
+      <AppleGlassCard elevation="elevated" padding="lg">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <span className="caption-label px-2.5 py-0.5 rounded-full text-[11px] bg-blue-500/10 text-blue-400 border border-blue-500/20">
               Integrations &amp; Bots
             </span>
             <span className="text-xs text-zinc-400">24/7 Cloud Webhook &amp; Automation</span>
@@ -206,10 +214,10 @@ export default function TelegramBotPage() {
             post-contest rating digests, daily POTD streaks, and AI coaching.
           </p>
         </div>
-      </div>
+      </AppleGlassCard>
 
       {/* 24/7 Cloud Architecture & Webhook Live Card */}
-      <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] shadow-2xl space-y-5 bg-gradient-to-br from-blue-950/30 via-zinc-950/60 to-purple-950/20">
+      <AppleGlassCard elevation="regular" padding="md" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
@@ -228,7 +236,7 @@ export default function TelegramBotPage() {
                     isWebhookConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                   }`}
                 />
-                <h2 className="text-base font-bold text-white tracking-tight">
+                <h2 className="text-base font-semibold text-white tracking-tight">
                   {isWebhookConnected ? '24/7 Cloud Webhook Active' : 'Webhook Not Linked (Offline)'}
                 </h2>
               </div>
@@ -245,7 +253,7 @@ export default function TelegramBotPage() {
               href="https://t.me/CodeForcesStudents_Bot"
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold text-xs shadow-lg shadow-blue-600/30 transition flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-sm transition flex items-center gap-1.5"
             >
               <Bot className="w-4 h-4" />
               <span>Open @CodeForcesStudents_Bot</span>
@@ -255,7 +263,7 @@ export default function TelegramBotPage() {
             <button
               onClick={handleSyncWebhook}
               disabled={syncingWebhook}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 disabled:opacity-50 text-zinc-300 font-semibold text-xs border border-white/10 transition flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] disabled:opacity-50 text-zinc-300 font-semibold text-xs border border-white/10 flex items-center gap-1.5"
               title="Re-verify webhook URL and command list with Telegram API"
             >
               {syncingWebhook ? (
@@ -269,7 +277,7 @@ export default function TelegramBotPage() {
             <button
               onClick={handleTestPing}
               disabled={testingPing}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 disabled:opacity-50 text-emerald-200 font-semibold text-xs border border-emerald-500/30 transition flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 text-emerald-200 font-semibold text-xs border border-emerald-500/30 flex items-center gap-1.5"
               title="Send a live test message to configured Telegram admin IDs"
             >
               {testingPing ? (
@@ -283,15 +291,15 @@ export default function TelegramBotPage() {
         </div>
 
         {webhookInfo && (
-          <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2 text-xs font-mono text-zinc-300">
+          <div className="p-3.5 rounded-2xl bg-black/35 border border-white/[0.08] space-y-2 text-xs text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-zinc-500">Destination:</span>
-                <span className="text-blue-400 truncate max-w-sm">
+                <span className="font-mono text-blue-400 truncate max-w-sm">
                   {webhookInfo.url || 'No webhook set'}
                 </span>
               </div>
-              <div className="flex items-center gap-4 text-[11px] text-zinc-400">
+              <div className="flex items-center gap-4 text-[11px] text-zinc-400 tabular-nums">
                 <span>
                   Pending: <strong className="text-white">{webhookInfo.pending_update_count || 0}</strong>
                 </span>
@@ -310,10 +318,10 @@ export default function TelegramBotPage() {
             )}
           </div>
         )}
-      </div>
+      </AppleGlassCard>
 
       {/* 24/7 Automated Contest Alerts Scheduler Card */}
-      <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] shadow-2xl space-y-4 bg-gradient-to-br from-purple-950/20 via-zinc-950/60 to-emerald-950/20">
+      <AppleGlassCard elevation="regular" padding="md" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20 shrink-0">
@@ -322,10 +330,10 @@ export default function TelegramBotPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <h2 className="text-base font-bold text-white tracking-tight">
+                <h2 className="text-base font-semibold text-white tracking-tight">
                   24/7 Automated Classroom Scheduler
                 </h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/25">
                   Vercel Schedules (*/30 * * * *)
                 </span>
               </div>
@@ -339,7 +347,7 @@ export default function TelegramBotPage() {
           <button
             onClick={handleRunAlertScan}
             disabled={scanningAlerts}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/30 text-amber-200 hover:text-white font-semibold text-xs transition flex items-center gap-2 disabled:opacity-50 shrink-0"
+            className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 hover:text-white font-semibold text-xs flex items-center gap-2 disabled:opacity-50 shrink-0"
           >
             {scanningAlerts ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -350,64 +358,74 @@ export default function TelegramBotPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs font-mono">
-          <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-            <span className="text-[10px] text-zinc-500 uppercase block font-sans">Cadence</span>
-            <span className="text-purple-300 font-bold">Every 30 Minutes</span>
-            <span className="text-[10px] text-zinc-400 block font-sans">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs tabular-nums">
+          <div className="p-3.5 rounded-2xl bg-black/35 border border-white/[0.08] space-y-1">
+            <span className="caption-label text-[10px] text-zinc-500 block">Cadence</span>
+            <span className="text-purple-300 font-semibold block">Every 30 Minutes</span>
+            <span className="text-[10px] text-zinc-400 block">
               Vercel Schedules (Zero PC Power)
             </span>
           </div>
-          <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-            <span className="text-[10px] text-zinc-500 uppercase block font-sans">
+          <div className="p-3.5 rounded-2xl bg-black/35 border border-white/[0.08] space-y-1">
+            <span className="caption-label text-[10px] text-zinc-500 block">
               Last Scheduler Run
             </span>
-            <span className="text-emerald-300 font-bold truncate block">
+            <span className="text-emerald-300 font-semibold truncate block">
               {cronHealth?.lastRunAt
                 ? new Date(cronHealth.lastRunAt).toLocaleString()
                 : 'Awaiting first run'}
             </span>
-            <span className="text-[10px] text-zinc-400 block font-sans">
+            <span className="text-[10px] text-zinc-400 block">
               Failures: {cronHealth?.consecutiveFailures ?? 0}
             </span>
           </div>
-          <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-            <span className="text-[10px] text-zinc-500 uppercase block font-sans">
+          <div className="p-3.5 rounded-2xl bg-black/35 border border-white/[0.08] space-y-1">
+            <span className="caption-label text-[10px] text-zinc-500 block">
               Endpoint Health
             </span>
-            <span className="text-cyan-300 font-bold">/api/telegram/cron</span>
-            <span className="text-[10px] text-zinc-400 block font-sans">
+            <span className="font-mono text-cyan-300 font-semibold block">/api/telegram/cron</span>
+            <span className="text-[10px] text-zinc-400 block">
               {cronHealth?.lastError ? `Last error: ${cronHealth.lastError}` : 'Protected & Ready'}
             </span>
           </div>
         </div>
-      </div>
+      </AppleGlassCard>
 
       {/* Available Commands */}
-      <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] space-y-4 shadow-2xl">
-        <h2 className="text-base font-bold text-white flex items-center gap-2 tracking-tight">
-          <Terminal className="w-4 h-4 text-emerald-400" />
-          Supported Telegram Commands
-        </h2>
-
-        <div className="divide-y divide-white/[0.04]">
-          {commands.map((cmd) => (
-            <div
-              key={cmd.command}
-              className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <span className="font-mono text-xs font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20 w-fit">
-                {cmd.command}
-              </span>
-              <span className="text-xs text-zinc-400 sm:text-right">{cmd.desc}</span>
-            </div>
-          ))}
+      <AppleGlassCard elevation="regular" padding="md" className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-white flex items-center gap-2 tracking-tight">
+            <Terminal className="w-4 h-4 text-emerald-400" />
+            Supported Telegram Commands
+          </h2>
+          <span className="text-xs text-zinc-400 tabular-nums">{commands.length} commands</span>
         </div>
-      </div>
+
+        <AppleTable>
+          <AppleTableHeader>
+            <tr>
+              <th className="py-2.5 px-4">Command</th>
+              <th className="py-2.5 px-4">Description</th>
+            </tr>
+          </AppleTableHeader>
+          <AppleTableBody>
+            {commands.map((cmd) => (
+              <AppleTableRow key={cmd.command}>
+                <td className="py-2.5 px-4 whitespace-nowrap">
+                  <span className="font-mono text-xs font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20 inline-block">
+                    {cmd.command}
+                  </span>
+                </td>
+                <td className="py-2.5 px-4 text-xs text-zinc-300">{cmd.desc}</td>
+              </AppleTableRow>
+            ))}
+          </AppleTableBody>
+        </AppleTable>
+      </AppleGlassCard>
 
       {/* Automated Notifications */}
-      <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] space-y-4 shadow-2xl">
-        <h2 className="text-base font-bold text-white flex items-center gap-2 tracking-tight">
+      <AppleGlassCard elevation="regular" padding="md" className="space-y-4">
+        <h2 className="text-base font-semibold text-white flex items-center gap-2 tracking-tight">
           <Bell className="w-4 h-4 text-purple-400" />
           Automated Cloud Notifications
         </h2>
@@ -435,7 +453,7 @@ export default function TelegramBotPage() {
             </p>
           </div>
         </div>
-      </div>
+      </AppleGlassCard>
     </div>
   );
 }

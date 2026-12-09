@@ -71,7 +71,17 @@ import {
   getVerdictBadge,
   getDifficultyBadgeClass,
 } from '@/lib/cf-utils';
-import type { ClassSummary, Classroom, SubmissionRecord } from '@cf-hub/types';
+import {
+  AppleGlassCard,
+  AppleSegmentedControl,
+  AppleModalSheet,
+} from '@/components/apple';
+import type {
+  ClassSummary,
+  Classroom,
+  SubmissionRecord,
+  AICoachProblemRecommendation,
+} from '@cf-hub/types';
 
 const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' width='40' height='40'><rect width='40' height='40' rx='12' fill='%231e293b'/><circle cx='20' cy='15' r='6' fill='%2364748b'/><path d='M10 32c0-5 4.5-8 10-8s10 3 10 8' fill='%2364748b'/></svg>";
@@ -144,6 +154,7 @@ function AnalyticsContent() {
 
   // AI Coach Intelligence State
   const [aiAnalysis, setAiAnalysis] = useState<string>('');
+  const [aiRecommendedProblems, setAiRecommendedProblems] = useState<AICoachProblemRecommendation[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiQuery, setAiQuery] = useState('');
   const [aiHistory, setAiHistory] = useState<{ q: string; a: string; time: string }[]>([]);
@@ -185,6 +196,9 @@ function AnalyticsContent() {
       const data = await res.json();
       if (data.success && data.analysis) {
         setAiAnalysis(data.analysis);
+        if (Array.isArray(data.recommendedProblems)) {
+          setAiRecommendedProblems(data.recommendedProblems);
+        }
         if (prompt) {
           setAiHistory((prev) => [
             { q: prompt, a: data.analysis, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
@@ -489,37 +503,25 @@ function AnalyticsContent() {
 
   return (
     <div className="space-y-7 pb-16 relative">
-      {/* Ambient Frosted Glass Backlight Orbs */}
-      <div className="absolute top-12 left-10 w-96 h-96 rounded-full glass-ambient-cyan blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-36 right-10 w-96 h-96 rounded-full glass-ambient-purple blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-96 left-1/3 w-96 h-96 rounded-full glass-ambient-emerald blur-3xl pointer-events-none -z-10" />
-
       {/* Top Header Card */}
-      <div className="glass-panel-elevated rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <AppleGlassCard elevation="elevated" padding="lg">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                PRO Telemetry
+              <span className="caption-label px-2.5 py-0.5 rounded-full text-[11px] bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                Telemetry
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Live CF Sync
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-purple-500/10 text-purple-300 border border-purple-500/20 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-purple-400" />
-                AI Enhanced
-              </span>
               <span className="text-xs text-zinc-400">
-                Classroom Growth & Activity Intelligence
+                Classroom Growth &amp; Activity Intelligence
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-3">
               <BarChart3 className="w-7 h-7 text-blue-400" />
-              Classroom Analytics & Activities
+              Classroom Analytics &amp; Activities
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
               Real-time submission telemetry, 84-day activity heatmap, algorithmic skill diagnostics, and competitive problem-solving velocity.
@@ -662,7 +664,7 @@ function AnalyticsContent() {
             </div>
           </div>
         </div>
-      </div>
+      </AppleGlassCard>
 
       {/* Primary KPI Grid with Glassmorphic Interactive Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
@@ -796,7 +798,7 @@ function AnalyticsContent() {
                 style={{ width: `${Math.min(100, (summary.averageRating / 1200) * 100)}%` }}
               />
             </div>
-            <p className="text-[10px] text-zinc-500 font-mono">
+            <p className="text-[10px] text-zinc-500 tabular-nums">
               {Math.max(0, 1200 - summary.averageRating)} rating points needed to attain cohort Pupil badge
             </p>
           </div>
@@ -804,48 +806,21 @@ function AnalyticsContent() {
       </div>
 
       {/* Navigation View Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl glass-panel-elevated border border-white/[0.08] overflow-x-auto custom-scrollbar">
-        {[
-          { id: 'overview' as const, label: 'Executive Overview', icon: BarChart3 },
-          { id: 'ai-insights' as const, label: 'AI Coach Intelligence', icon: Sparkles },
-          { id: 'activities' as const, label: 'Activity Stream & Explorer', icon: Activity, count: summary.recentActivity?.length || 0 },
-          { id: 'mastery' as const, label: 'Algorithm & Topic Mastery', icon: Target },
-          { id: 'students' as const, label: 'Student Comparison', icon: Users },
-          { id: 'productivity' as const, label: 'Productivity & Velocity', icon: Clock },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
-                isActive ? 'text-white' : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
-              }`}
-            >
-              {isActive && (
-                <motion.div
-                  layoutId="activeAnalyticsTab"
-                  className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl shadow-lg shadow-blue-600/30"
-                  transition={{ type: 'spring', duration: 0.25, bounce: 0.15 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-2">
-                <Icon className={`w-4 h-4 ${tab.id === 'ai-insights' ? 'text-amber-300' : ''}`} />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-white/10 text-zinc-300'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
+      <div className="overflow-x-auto pb-1 custom-scrollbar">
+        <AppleSegmentedControl<TabType>
+          layoutId="analytics-tab"
+          size="md"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: 'overview', label: 'Executive Overview', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+            { value: 'ai-insights', label: 'AI Coach Intelligence', icon: <Sparkles className="w-3.5 h-3.5 text-amber-300" /> },
+            { value: 'activities', label: 'Activity Stream', badge: summary.recentActivity?.length || 0, icon: <Activity className="w-3.5 h-3.5" /> },
+            { value: 'mastery', label: 'Topic Mastery', icon: <Target className="w-3.5 h-3.5" /> },
+            { value: 'students', label: 'Student Comparison', icon: <Users className="w-3.5 h-3.5" /> },
+            { value: 'productivity', label: 'Productivity', icon: <Clock className="w-3.5 h-3.5" /> },
+          ]}
+        />
       </div>
 
       <AnimatePresence mode="wait">
@@ -863,9 +838,7 @@ function AnalyticsContent() {
       {activeTab === 'overview' && (
         <div className="space-y-7">
           {/* AI Coach Classroom Intelligence Briefing */}
-          <div className="glass-panel-elevated p-6 sm:p-7 rounded-3xl shadow-2xl relative overflow-hidden space-y-5 border border-purple-500/20">
-            <div className="absolute -top-24 -right-24 w-80 h-80 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+          <AppleGlassCard elevation="elevated" padding="md" className="space-y-5 border-purple-500/20">
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -977,7 +950,7 @@ function AnalyticsContent() {
                 </button>
               </form>
             </div>
-          </div>
+          </AppleGlassCard>
 
           {/* Interactive Classroom Target & Rating Simulator */}
           <div className="glass-panel-elevated p-6 sm:p-7 rounded-3xl shadow-2xl space-y-5 border border-cyan-500/20">
@@ -2300,19 +2273,16 @@ function AnalyticsContent() {
       {activeTab === 'ai-insights' && (
         <div className="space-y-7">
           {/* Top AI Strategic Banner */}
-          <div className="glass-panel-elevated p-6 sm:p-8 rounded-3xl relative overflow-hidden space-y-5 border border-purple-500/30">
-            <div className="absolute -top-32 -right-32 w-96 h-96 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <AppleGlassCard elevation="elevated" padding="lg" className="space-y-5 border-purple-500/25">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-purple-500/30 shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
                   <Brain className="w-6 h-6" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-bold text-white tracking-tight">AI Coach Telemetry Cockpit</h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                    <h2 className="text-lg font-semibold text-white tracking-tight">AI Coach Telemetry Cockpit</h2>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/25 flex items-center gap-1">
                       <Sparkles className="w-3 h-3 text-purple-400" />
                       Active AI Advisor
                     </span>
@@ -2325,7 +2295,7 @@ function AnalyticsContent() {
                 <button
                   onClick={() => fetchAiInsights()}
                   disabled={aiLoading}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-lg shadow-purple-600/30 disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${aiLoading ? 'animate-spin' : ''}`} />
                   <span>Refresh AI Synthesis</span>
@@ -2334,13 +2304,13 @@ function AnalyticsContent() {
             </div>
 
             {/* AI Diagnosis Report Box */}
-            <div className="p-5 rounded-2xl bg-black/50 border border-white/[0.08] backdrop-blur-md space-y-3">
+            <div className="p-5 rounded-2xl bg-black/40 border border-white/[0.08] space-y-3">
               <div className="flex items-center justify-between border-b border-white/[0.06] pb-2 text-xs">
                 <span className="font-semibold text-purple-300 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-purple-400" />
                   Live Classroom Diagnostic Briefing
                 </span>
-                <span className="text-[10px] text-zinc-500 font-mono">Updated just now</span>
+                <span className="text-[10px] text-zinc-500 tabular-nums">Updated just now</span>
               </div>
               <div className="text-xs sm:text-sm text-zinc-200 leading-relaxed whitespace-pre-line font-sans">
                 {aiLoading && !aiAnalysis ? (
@@ -2353,12 +2323,12 @@ function AnalyticsContent() {
                 )}
               </div>
             </div>
-          </div>
+          </AppleGlassCard>
 
           {/* Interactive AI Coaching Assistant Console */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left 2 Cols: Interactive Q&A Console */}
-            <div className="lg:col-span-2 glass-panel-elevated p-6 rounded-3xl space-y-5 border border-white/[0.08]">
+            <AppleGlassCard elevation="elevated" padding="md" className="lg:col-span-2 space-y-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center border border-blue-500/20">
@@ -2442,18 +2412,18 @@ function AnalyticsContent() {
                   ))
                 )}
               </div>
-            </div>
+            </AppleGlassCard>
 
             {/* Right Col: Student Intervention & Tactical Drill Box */}
             <div className="space-y-6">
               {/* Student Intervention Triggers */}
-              <div className="glass-panel-elevated p-6 rounded-3xl space-y-4 border border-rose-500/20">
+              <AppleGlassCard elevation="regular" padding="md" className="space-y-4 border-rose-500/20">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center border border-rose-500/20">
                     <AlertTriangle className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white tracking-tight">Coach Attention Flags</h3>
+                    <h3 className="text-sm font-semibold text-white tracking-tight">Coach Attention Flags</h3>
                     <p className="text-[10px] text-zinc-400">Students needing motivation or guidance</p>
                   </div>
                 </div>
@@ -2467,57 +2437,65 @@ function AnalyticsContent() {
                       <div key={s.handle} className="p-3 rounded-2xl bg-white/[0.02] border border-white/[0.06] space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-zinc-200">{s.name}</span>
-                          <span className="text-rose-400 font-mono text-[10px]">{s.accuracyRate}% accuracy</span>
+                          <span className="text-rose-400 tabular-nums text-[10px] font-medium">{s.accuracyRate}% accuracy</span>
                         </div>
-                        <p className="text-[10px] text-zinc-400">
+                        <p className="text-[10px] text-zinc-400 tabular-nums">
                           {s.solvedCount} problems solved • Recommend starting with 800-rated implementation problems.
                         </p>
                       </div>
                     ))}
                   {(summary.studentComparison || []).filter((s) => s.accuracyRate < 50 || s.solvedCount < 10).length === 0 && (
                     <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 text-center">
-                      ✓ No at-risk student flags. Entire classroom is pacing well!
+                      No at-risk student flags. Entire classroom is pacing well!
                     </div>
                   )}
                 </div>
-              </div>
+              </AppleGlassCard>
 
               {/* Recommended CP Practice Drills */}
-              <div className="glass-panel-elevated p-6 rounded-3xl space-y-4 border border-emerald-500/20">
+              <AppleGlassCard elevation="regular" padding="md" className="space-y-4 border-emerald-500/20">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
                     <Target className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white tracking-tight">Curated Topic Drills</h3>
-                    <p className="text-[10px] text-zinc-400">Recommended for upcoming Codeforces round</p>
+                    <h3 className="text-sm font-semibold text-white tracking-tight">ZPD Practice Drills</h3>
+                    <p className="text-[10px] text-zinc-400">Targeted for cohort weak topics &amp; next contest</p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  {[
-                    { topic: 'Dynamic Programming', name: 'Cut Ribbon (189A)', rating: 1300, link: 'https://codeforces.com/problemset/problem/189/A' },
-                    { topic: 'Greedy & Sorting', name: 'Chat room (58A)', rating: 1000, link: 'https://codeforces.com/problemset/problem/58/A' },
-                    { topic: 'Binary Search', name: 'Interesting drink (706B)', rating: 1100, link: 'https://codeforces.com/problemset/problem/706/B' },
-                  ].map((drill) => (
+                  {(aiRecommendedProblems.length > 0
+                    ? aiRecommendedProblems.slice(0, 5).map((p) => ({
+                        topic: `${p.difficultyTier.toUpperCase()} • ${p.tags.slice(0, 2).join(', ') || 'practice'}`,
+                        name: `${p.name} (${p.problemId})`,
+                        rating: p.rating,
+                        link: p.url,
+                      }))
+                    : [
+                        { topic: 'TARGET • dp', name: 'Cut Ribbon (189A)', rating: 1300, link: 'https://codeforces.com/problemset/problem/189/A' },
+                        { topic: 'WARMUP • greedy, strings', name: 'Chat room (58A)', rating: 1000, link: 'https://codeforces.com/problemset/problem/58/A' },
+                        { topic: 'TARGET • binary search', name: 'Interesting drink (706B)', rating: 1100, link: 'https://codeforces.com/problemset/problem/706/B' },
+                      ]
+                  ).map((drill) => (
                     <a
                       key={drill.name}
                       href={drill.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-between text-xs transition group block"
+                      className="p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-between gap-2 text-xs transition group block"
                     >
-                      <div>
-                        <span className="font-semibold text-zinc-200 group-hover:text-emerald-300 block">{drill.name}</span>
-                        <span className="text-[10px] text-zinc-500">{drill.topic}</span>
+                      <div className="min-w-0">
+                        <span className="font-semibold text-zinc-200 group-hover:text-emerald-300 block truncate">{drill.name}</span>
+                        <span className="text-[10px] text-zinc-500 block truncate">{drill.topic}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-400 font-mono text-[10px] font-bold">
-                        ★ {drill.rating}
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-400 tabular-nums text-[10px] font-semibold shrink-0">
+                        {drill.rating}
                       </span>
                     </a>
                   ))}
                 </div>
-              </div>
+              </AppleGlassCard>
             </div>
           </div>
         </div>
@@ -2528,153 +2506,124 @@ function AnalyticsContent() {
       {/* ============================================================ */}
       {/* EXECUTIVE REPORT MODAL (PRINTABLE & SHAREABLE) */}
       {/* ============================================================ */}
-      <AnimatePresence>
-        {reportModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-4xl glass-panel-elevated p-6 sm:p-8 rounded-3xl shadow-2xl border border-white/20 space-y-6 my-8 max-h-[90vh] overflow-y-auto custom-scrollbar"
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
-                    <BarChart3 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white tracking-tight">Classroom Executive Telemetry Briefing</h2>
-                    <p className="text-xs text-zinc-400">
-                      Algorithms & Competitive Programming 2026 • Coach Abubakr Juraev
-                    </p>
-                  </div>
-                </div>
+      <AppleModalSheet
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        title="Classroom Executive Telemetry Briefing"
+        subtitle="Algorithms & Competitive Programming 2026 • Coach Abubakr Juraev"
+        maxWidth="xl"
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[11px] text-zinc-500 tabular-nums">
+              Report generated on {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            </span>
 
-                <button
-                  onClick={() => setReportModalOpen(false)}
-                  className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-zinc-400 hover:text-white transition"
-                >
-                  <XCircle className="w-5 h-5" />
-                </button>
-              </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  const md =
+                    `# Classroom Executive Telemetry Report\n` +
+                    `*Date:* ${new Date().toLocaleDateString()}\n` +
+                    `*Coach:* Abubakr Juraev\n` +
+                    `*Average Rating:* ${summary.averageRating}\n` +
+                    `*Total Solved:* ${summary.totalSolvedProblems}\n` +
+                    `*Accuracy:* ${stats.accuracyRate}%\n\n` +
+                    `## Diagnostic Assessment\n${aiAnalysis}\n\n` +
+                    `## Student Standings\n` +
+                    (summary.studentComparison || [])
+                      .map((s, i) => `${i + 1}. **${s.name}** (@${s.handle}) - Rating: ${s.rating}, Solved: ${s.solvedCount}`)
+                      .join('\n');
+                  navigator.clipboard.writeText(md);
+                  setReportCopied(true);
+                  setTimeout(() => setReportCopied(false), 2000);
+                }}
+                className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-xs font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+              >
+                {reportCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{reportCopied ? 'Copied Markdown!' : 'Copy Markdown'}</span>
+              </button>
 
-              {/* Printable Body Content */}
-              <div className="space-y-6 print:space-y-4 text-zinc-200 text-xs">
-                {/* Highlights Table */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
-                    <span className="text-[10px] text-zinc-400 uppercase font-semibold">Average Rating</span>
-                    <div className="text-xl font-bold text-blue-400 font-mono">{summary.averageRating}</div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
-                    <span className="text-[10px] text-zinc-400 uppercase font-semibold">Total Solved</span>
-                    <div className="text-xl font-bold text-emerald-400 font-mono">{summary.totalSolvedProblems}</div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
-                    <span className="text-[10px] text-zinc-400 uppercase font-semibold">Solve Accuracy</span>
-                    <div className="text-xl font-bold text-purple-400 font-mono">{stats.accuracyRate}%</div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
-                    <span className="text-[10px] text-zinc-400 uppercase font-semibold">Active Solvers</span>
-                    <div className="text-xl font-bold text-amber-400 font-mono">
-                      {summary.activeStudents} / {summary.totalStudents}
-                    </div>
-                  </div>
-                </div>
-
-                {/* AI Executive Assessment */}
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-                  <span className="text-[11px] font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                    AI Diagnostic Summary
-                  </span>
-                  <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
-                    {aiAnalysis || 'Classroom active and progressing on schedule.'}
-                  </p>
-                </div>
-
-                {/* Student Roster Standings Table */}
-                <div className="space-y-2">
-                  <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider">
-                    Student Roster Standings ({summary.studentComparison?.length || 0})
-                  </span>
-                  <div className="rounded-2xl border border-white/10 overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-white/[0.05] text-[10px] font-bold uppercase text-zinc-400">
-                        <tr>
-                          <th className="py-2.5 px-3">#</th>
-                          <th className="py-2.5 px-3">Student</th>
-                          <th className="py-2.5 px-3">Rating</th>
-                          <th className="py-2.5 px-3">Solved</th>
-                          <th className="py-2.5 px-3">Accuracy</th>
-                          <th className="py-2.5 px-3">Top Skill</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.05] font-mono">
-                        {(summary.studentComparison || []).map((s, idx) => (
-                          <tr key={s.handle} className="hover:bg-white/[0.02]">
-                            <td className="py-2 px-3 text-zinc-500">#{idx + 1}</td>
-                            <td className="py-2 px-3 font-sans font-semibold text-zinc-200">
-                              {s.name} <span className="text-zinc-500 font-mono text-[10px]">(@{s.handle})</span>
-                            </td>
-                            <td className={`py-2 px-3 font-bold ${getRankColor(s.rank)}`}>{s.rating}</td>
-                            <td className="py-2 px-3 text-emerald-400">{s.solvedCount}</td>
-                            <td className="py-2 px-3 text-purple-400">{s.accuracyRate}%</td>
-                            <td className="py-2 px-3 font-sans text-zinc-400 text-[10px]">{s.topTag}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* Modal Footer Controls */}
-              <div className="flex items-center justify-between border-t border-white/10 pt-4">
-                <span className="text-[11px] text-zinc-500 font-mono">
-                  Report generated on {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const md =
-                        `# Classroom Executive Telemetry Report\n` +
-                        `*Date:* ${new Date().toLocaleDateString()}\n` +
-                        `*Coach:* Abubakr Juraev\n` +
-                        `*Average Rating:* ${summary.averageRating}\n` +
-                        `*Total Solved:* ${summary.totalSolvedProblems}\n` +
-                        `*Accuracy:* ${stats.accuracyRate}%\n\n` +
-                        `## Diagnostic Assessment\n${aiAnalysis}\n\n` +
-                        `## Student Standings\n` +
-                        (summary.studentComparison || [])
-                          .map((s, i) => `${i + 1}. **${s.name}** (@${s.handle}) - Rating: ${s.rating}, Solved: ${s.solvedCount}`)
-                          .join('\n');
-                      navigator.clipboard.writeText(md);
-                      setReportCopied(true);
-                      setTimeout(() => setReportCopied(false), 2000);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition flex items-center gap-1.5"
-                  >
-                    {reportCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{reportCopied ? 'Copied Markdown!' : 'Copy Markdown'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => window.print()}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow-lg shadow-blue-600/30"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print / Save PDF</span>
-                  </button>
-                </div>
-              </div>
-            </motion.div>
+              <button
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print / Save PDF</span>
+              </button>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+        }
+      >
+        <div className="space-y-6 print:space-y-4 text-zinc-200 text-xs">
+          {/* Highlights Table */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
+              <span className="caption-label text-[10px] text-zinc-400 block">Average Rating</span>
+              <div className="text-xl font-bold text-blue-400">{summary.averageRating}</div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
+              <span className="caption-label text-[10px] text-zinc-400 block">Total Solved</span>
+              <div className="text-xl font-bold text-emerald-400">{summary.totalSolvedProblems}</div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
+              <span className="caption-label text-[10px] text-zinc-400 block">Solve Accuracy</span>
+              <div className="text-xl font-bold text-purple-400">{stats.accuracyRate}%</div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
+              <span className="caption-label text-[10px] text-zinc-400 block">Active Solvers</span>
+              <div className="text-xl font-bold text-amber-400">
+                {summary.activeStudents} / {summary.totalStudents}
+              </div>
+            </div>
+          </div>
+
+          {/* AI Executive Assessment */}
+          <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+            <span className="caption-label text-[11px] text-purple-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+              AI Diagnostic Summary
+            </span>
+            <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+              {aiAnalysis || 'Classroom active and progressing on schedule.'}
+            </p>
+          </div>
+
+          {/* Student Roster Standings Table */}
+          <div className="space-y-2">
+            <span className="caption-label text-[11px] text-zinc-300 tabular-nums block">
+              Student Roster Standings ({summary.studentComparison?.length || 0})
+            </span>
+            <div className="rounded-2xl border border-white/10 overflow-hidden">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead className="bg-white/[0.05] text-[10px] font-bold uppercase text-zinc-400">
+                  <tr>
+                    <th className="py-2.5 px-3">#</th>
+                    <th className="py-2.5 px-3">Student</th>
+                    <th className="py-2.5 px-3">Rating</th>
+                    <th className="py-2.5 px-3">Solved</th>
+                    <th className="py-2.5 px-3">Accuracy</th>
+                    <th className="py-2.5 px-3">Top Skill</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {(summary.studentComparison || []).map((s, idx) => (
+                    <tr key={s.handle} className="hover:bg-white/[0.02]">
+                      <td className="py-2 px-3 text-zinc-500">#{idx + 1}</td>
+                      <td className="py-2 px-3 font-semibold text-zinc-200">
+                        {s.name} <span className="text-zinc-500 font-mono text-[10px]">(@{s.handle})</span>
+                      </td>
+                      <td className={`py-2 px-3 font-bold ${getRankColor(s.rank)}`}>{s.rating}</td>
+                      <td className="py-2 px-3 text-emerald-400">{s.solvedCount}</td>
+                      <td className="py-2 px-3 text-purple-400">{s.accuracyRate}%</td>
+                      <td className="py-2 px-3 text-zinc-400 text-[10px]">{s.topTag}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </AppleModalSheet>
     </div>
   );
 }

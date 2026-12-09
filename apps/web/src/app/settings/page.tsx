@@ -37,6 +37,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { getAuthHeaders } from '@/lib/api';
 import { useTheme } from '@/components/ThemeProvider';
+import { AppleGlassCard, AppleSegmentedControl } from '@/components/apple';
 import type { AppSettings, BrandTheme, LeaderboardMetric, DensityMode, PotdTarget } from '@cf-hub/types';
 
 interface StorageHealth {
@@ -458,18 +459,16 @@ SUPABASE_SERVICE_ROLE_KEY=
       </AnimatePresence>
 
       {/* Header Banner */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/[0.08] relative overflow-hidden">
-        <div className={`absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl pointer-events-none opacity-40 ${activeTheme.bgGradient}`} />
-
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <AppleGlassCard elevation="elevated" padding="lg">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase border ${activeTheme.badge}`}>
-                White-label & Customization
+              <span className={`caption-label px-2.5 py-0.5 rounded-full text-[11px] border ${activeTheme.badge}`}>
+                White-label &amp; Customization
               </span>
               <span className="text-xs text-zinc-400">Classroom Hub Commercial</span>
               {isDemoActive && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-amber-400" />
                   <span>Pitch Mode Active (Olympiad Cohort)</span>
                 </span>
@@ -477,7 +476,7 @@ SUPABASE_SERVICE_ROLE_KEY=
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-3">
               <Settings className={`w-7 h-7 ${activeTheme.textColor}`} />
-              Settings & Customization Suite
+              Settings &amp; Customization Suite
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
               Personalize academy branding, leaderboard scoring criteria, automated Telegram notifications, and official certification sign-offs.
@@ -489,7 +488,7 @@ SUPABASE_SERVICE_ROLE_KEY=
               type="button"
               onClick={() => handleSave()}
               disabled={saving}
-              className={`px-5 py-2.5 rounded-xl bg-gradient-to-r ${activeTheme.bgGradient} hover:opacity-90 active:scale-95 disabled:opacity-50 text-white font-semibold text-xs shadow-lg transition flex items-center gap-2`}
+              className={`px-5 py-2.5 rounded-xl bg-gradient-to-r ${activeTheme.bgGradient} hover:opacity-90 disabled:opacity-50 text-white font-semibold text-xs shadow-sm flex items-center gap-2`}
             >
               {saving ? (
                 <>
@@ -507,36 +506,24 @@ SUPABASE_SERVICE_ROLE_KEY=
         </div>
 
         {/* Tab Navigation Bar */}
-        <div className="mt-6 pt-5 border-t border-white/[0.08] flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {[
-            { id: 'all', label: 'All Settings', icon: Sliders },
-            { id: 'branding', label: 'Branding & Theme', icon: Palette },
-            { id: 'leaderboard', label: 'Leaderboard & Scoring', icon: Trophy },
-            { id: 'telegram', label: 'Telegram & POTD', icon: Bot },
-            { id: 'reports', label: 'Certification & Reports', icon: FileText },
-            { id: 'coach', label: 'Coach Profile', icon: User },
-            { id: 'system', label: 'API & Diagnostics', icon: Database },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as SettingsTab)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-white/10 text-white border border-white/20 shadow-md'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? activeTheme.textColor : 'text-zinc-400'}`} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="mt-6 pt-5 border-t border-white/[0.08] overflow-x-auto pb-1 scrollbar-none">
+          <AppleSegmentedControl<SettingsTab>
+            layoutId="settings-tab"
+            size="sm"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: 'all', label: 'All Settings', icon: <Sliders className="w-3.5 h-3.5" /> },
+              { value: 'branding', label: 'Branding & Theme', icon: <Palette className="w-3.5 h-3.5" /> },
+              { value: 'leaderboard', label: 'Leaderboard & Scoring', icon: <Trophy className="w-3.5 h-3.5" /> },
+              { value: 'telegram', label: 'Telegram & POTD', icon: <Bot className="w-3.5 h-3.5" /> },
+              { value: 'reports', label: 'Certification & Reports', icon: <FileText className="w-3.5 h-3.5" /> },
+              { value: 'coach', label: 'Coach Profile', icon: <User className="w-3.5 h-3.5" /> },
+              { value: 'system', label: 'API & Diagnostics', icon: <Database className="w-3.5 h-3.5" /> },
+            ]}
+          />
         </div>
-      </div>
+      </AppleGlassCard>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3 text-zinc-400">

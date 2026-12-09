@@ -5,25 +5,27 @@ import Link from 'next/link';
 import {
   BookOpen,
   Plus,
-  Calendar,
   CheckCircle2,
   Clock,
   ExternalLink,
   Users,
-  Award,
-  Layers,
-  Sparkles,
   Trash2,
-  Copy,
   Check,
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  TrendingUp,
   RefreshCw,
   Share2,
+  Layers,
+  Award,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
+import {
+  AppleGlassCard,
+  AppleMetricTile,
+  AppleModalSheet,
+  AppleSegmentedControl,
+} from '@/components/apple';
 import type { AssignmentWithProgress, Classroom } from '@cf-hub/types';
 
 const DEFAULT_AVATAR =
@@ -115,7 +117,7 @@ export default function AssignmentsPage() {
         }),
       });
 
-      triggerStatus('success', 'Assignment published successfully! ✅');
+      triggerStatus('success', 'Assignment published successfully!');
       setTitleInput('');
       setDescInput('');
       setProblemInput('');
@@ -151,16 +153,27 @@ export default function AssignmentsPage() {
 
     navigator.clipboard.writeText(text);
     setCopiedId(assign.id);
-    triggerStatus('success', 'Telegram announcement copied to clipboard! 📋');
+    triggerStatus('success', 'Telegram announcement copied to clipboard!');
     setTimeout(() => setCopiedId(null), 2500);
   }
+
+  const classOptions = useMemo(() => {
+    return [
+      { value: 'all', label: 'All Classrooms', badge: assignments.length },
+      ...classes.map((c) => ({
+        value: c.id,
+        label: c.name,
+        badge: assignments.filter((a) => a.classId === c.id).length,
+      })),
+    ];
+  }, [assignments, classes]);
 
   return (
     <div className="space-y-7">
       {/* Toast Notification */}
       {statusMsg && (
         <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold border backdrop-blur-xl animate-in fade-in slide-in-from-top-3 ${
+          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold border backdrop-blur-xl ${
             statusMsg.type === 'success'
               ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
               : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
@@ -172,22 +185,19 @@ export default function AssignmentsPage() {
       )}
 
       {/* Hero Header */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/[0.08] relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <AppleGlassCard elevation="elevated" padding="lg">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-blue-500/15 text-blue-400 border border-blue-500/30">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="caption-label inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] bg-blue-500/10 text-blue-400 border border-blue-500/20">
                 <BookOpen className="w-3 h-3 text-blue-400" />
-                Curriculum & Homework
+                Curriculum &amp; Homework
               </span>
               <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
                 Auto Solved-Sync Active
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
               Classroom Problem Sets
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
@@ -198,7 +208,7 @@ export default function AssignmentsPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-lg shadow-blue-600/30 transition-all active:scale-[0.98]"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>Create Problem Set</span>
@@ -206,84 +216,76 @@ export default function AssignmentsPage() {
             <button
               onClick={loadData}
               disabled={loading}
-              className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 transition"
+              className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
               title="Refresh problem sets"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
+      </AppleGlassCard>
 
-        {/* Quick Metrics Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6 pt-6 border-t border-white/[0.06]">
-          <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <span className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider block">Active Assignments</span>
-            <span className="text-xl font-bold font-mono text-white mt-0.5 block">{stats.total}</span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <span className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider block">Assigned Problems</span>
-            <span className="text-xl font-bold font-mono text-blue-400 mt-0.5 block">{stats.totalProblems}</span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <span className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider block">Avg Completion Rate</span>
-            <span className="text-xl font-bold font-mono text-emerald-400 mt-0.5 block">{stats.avgCompletion}%</span>
-          </div>
-        </div>
+      {/* Quick Metrics Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <AppleMetricTile
+          label="Active Assignments"
+          value={stats.total}
+          icon={<BookOpen className="w-4 h-4" />}
+          accentColor="blue"
+          sublabel="Synced problem sets"
+        />
+        <AppleMetricTile
+          label="Assigned Problems"
+          value={stats.totalProblems}
+          icon={<Layers className="w-4 h-4" />}
+          accentColor="purple"
+          sublabel="Total Codeforces tasks"
+        />
+        <AppleMetricTile
+          label="Avg Completion Rate"
+          value={`${stats.avgCompletion}%`}
+          icon={<Award className="w-4 h-4" />}
+          accentColor="emerald"
+          sublabel="Across enrolled cohorts"
+        />
       </div>
 
       {/* Classroom Filter Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        <button
-          onClick={() => setSelectedClass('all')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
-            selectedClass === 'all'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
-              : 'bg-white/[0.04] text-zinc-400 hover:text-white border border-white/[0.06]'
-          }`}
-        >
-          All Classrooms ({assignments.length})
-        </button>
-        {classes.map((c) => {
-          const count = assignments.filter((a) => a.classId === c.id).length;
-          return (
-            <button
-              key={c.id}
-              onClick={() => setSelectedClass(c.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
-                selectedClass === c.id
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
-                  : 'bg-white/[0.04] text-zinc-400 hover:text-white border border-white/[0.06]'
-              }`}
-            >
-              {c.name} ({count})
-            </button>
-          );
-        })}
+      <div className="overflow-x-auto pb-1">
+        <AppleSegmentedControl
+          layoutId="assignments-class-filter"
+          size="sm"
+          value={selectedClass}
+          onChange={setSelectedClass}
+          options={classOptions}
+        />
       </div>
 
       {/* Assignments Grid */}
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="glass-panel p-6 rounded-3xl border border-white/[0.08] animate-pulse h-40" />
+            <AppleGlassCard key={i} padding="md" className="animate-pulse h-40">
+              <div className="h-4 w-48 bg-white/[0.06] rounded" />
+            </AppleGlassCard>
           ))}
         </div>
       ) : filteredAssignments.length === 0 ? (
-        <div className="glass-panel p-12 rounded-3xl border border-white/[0.08] text-center space-y-4 max-w-md mx-auto my-8">
+        <AppleGlassCard padding="lg" className="p-12 text-center space-y-4 max-w-md mx-auto my-8">
           <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mx-auto text-blue-400">
             <BookOpen className="w-7 h-7" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-white">No problem sets found</h3>
+            <h3 className="text-base font-semibold text-white">No problem sets found</h3>
             <p className="text-xs text-zinc-400">Create your first assignment to start tracking student solutions automatically.</p>
           </div>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-lg transition"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-sm"
           >
             Create Assignment
           </button>
-        </div>
+        </AppleGlassCard>
       ) : (
         <div className="space-y-4">
           {filteredAssignments.map((assign) => {
@@ -292,23 +294,25 @@ export default function AssignmentsPage() {
             const isPastDue = daysLeft < 0;
 
             return (
-              <div
+              <AppleGlassCard
                 key={assign.id}
-                className="glass-panel rounded-3xl border border-white/[0.08] overflow-hidden transition-all duration-200 hover:border-white/[0.15]"
+                elevation="regular"
+                padding="none"
+                className="overflow-hidden"
               >
                 {/* Header Card */}
                 <div
                   onClick={() => setExpandedId(isExpanded ? null : assign.id)}
-                  className="p-5 sm:p-6 cursor-pointer hover:bg-white/[0.01] transition space-y-4"
+                  className="p-5 sm:p-6 cursor-pointer hover:bg-white/[0.015] transition space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold font-mono">
+                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold">
                           {assign.className || 'Classroom'}
                         </span>
                         <span
-                          className={`text-xs px-2.5 py-0.5 rounded-full font-semibold font-mono ${
+                          className={`text-xs px-2.5 py-0.5 rounded-full font-semibold tabular-nums ${
                             isPastDue
                               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                               : daysLeft <= 2
@@ -320,7 +324,7 @@ export default function AssignmentsPage() {
                           {isPastDue ? 'Past Due' : `${daysLeft} days left`}
                         </span>
                       </div>
-                      <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
+                      <h2 className="text-base sm:text-lg font-semibold text-white tracking-tight truncate">
                         {assign.title}
                       </h2>
                       {assign.description && (
@@ -331,7 +335,7 @@ export default function AssignmentsPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={(e) => copyTelegramAnnouncement(assign, e)}
-                        className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition"
+                        className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-semibold flex items-center gap-1.5"
                         title="Copy announcement for Telegram"
                       >
                         {copiedId === assign.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
@@ -340,7 +344,7 @@ export default function AssignmentsPage() {
 
                       <button
                         onClick={(e) => handleDelete(assign.id, e)}
-                        className="p-1.5 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        className="p-1.5 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
                         title="Delete assignment"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -354,13 +358,12 @@ export default function AssignmentsPage() {
 
                   {/* Progress & Problems Chips */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-mono">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
                       <span className="text-zinc-400">Classroom Progress</span>
-                      <span className="text-white font-bold">{assign.completionRate}% Completed</span>
+                      <span className="text-white font-semibold">{assign.completionRate}% Completed</span>
                     </div>
 
-                    {/* Progress Bar */}
-                    <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
                         style={{ width: `${assign.completionRate}%` }}
@@ -370,7 +373,7 @@ export default function AssignmentsPage() {
 
                   {/* Problems List */}
                   <div className="flex items-center gap-2 flex-wrap pt-1">
-                    <span className="text-[11px] uppercase font-bold text-zinc-500 font-mono">Problems:</span>
+                    <span className="caption-label text-[10px] text-zinc-500">Problems:</span>
                     {assign.problems.map((p) => (
                       <a
                         key={p.id}
@@ -381,7 +384,7 @@ export default function AssignmentsPage() {
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-mono text-zinc-300 hover:text-blue-400 transition"
                       >
                         <span className="font-bold text-white">{p.id}</span>
-                        {p.rating && <span className="text-[10px] text-amber-400">({p.rating})</span>}
+                        {p.rating && <span className="text-[10px] font-sans tabular-nums text-amber-400">({p.rating})</span>}
                         <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                       </a>
                     ))}
@@ -390,9 +393,9 @@ export default function AssignmentsPage() {
 
                 {/* Expanded Student Solver Roster */}
                 {isExpanded && (
-                  <div className="border-t border-white/[0.06] bg-white/[0.01] p-5 sm:p-6 space-y-4">
+                  <div className="border-t border-white/[0.06] bg-white/[0.015] p-5 sm:p-6 space-y-4">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 font-mono flex items-center gap-2">
+                      <h4 className="caption-label text-xs text-zinc-400 flex items-center gap-2 tabular-nums">
                         <Users className="w-3.5 h-3.5 text-blue-400" />
                         Student Completion Breakdown ({assign.studentProgress.length} students)
                       </h4>
@@ -430,7 +433,6 @@ export default function AssignmentsPage() {
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              {/* Problems Solved Pills */}
                               <div className="flex items-center gap-1">
                                 {assign.problems.map((prob) => {
                                   const solved = sp.solvedProblemIds.includes(prob.id);
@@ -451,7 +453,7 @@ export default function AssignmentsPage() {
                               </div>
 
                               <span
-                                className={`text-[11px] font-mono px-2 py-0.5 rounded-lg font-bold ${
+                                className={`text-[11px] tabular-nums px-2 py-0.5 rounded-lg font-semibold ${
                                   sp.completed
                                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                                     : 'bg-zinc-500/10 text-zinc-400 border border-white/[0.06]'
@@ -466,131 +468,120 @@ export default function AssignmentsPage() {
                     )}
                   </div>
                 )}
-              </div>
+              </AppleGlassCard>
             );
           })}
         </div>
       )}
 
       {/* Modal: Create Problem Set */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-150">
-          <div className="glass-panel w-full max-w-lg rounded-3xl border border-white/10 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-t-0 border-b border-white/[0.06]">
-              <div>
-                <h3 className="text-base font-bold text-white tracking-tight">Create Problem Set</h3>
-                <p className="text-xs text-zinc-400">Assign Codeforces problems for auto-tracking</p>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
+      <AppleModalSheet
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Create Problem Set"
+        subtitle="Assign Codeforces problems for automatic AC submission tracking."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleCreateAssignment} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-300">Assignment Title *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Week 3: Binary Search on Monotonic Predicates"
+              value={titleInput}
+              onChange={(e) => setTitleInput(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-300">Target Classroom *</label>
+            <select
+              required
+              value={classInput}
+              onChange={(e) => setClassInput(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white"
+            >
+              {classes.map((c) => (
+                <option key={c.id} value={c.id} className="bg-zinc-900 text-white">
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-300">
+              Problems * <span className="text-zinc-500 font-normal">(IDs like 706B, 455A or full URLs)</span>
+            </label>
+            <textarea
+              required
+              rows={3}
+              placeholder={`706B\nhttps://codeforces.com/problemset/problem/455/A\n189A`}
+              value={problemInput}
+              onChange={(e) => setProblemInput(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white font-mono"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-300">Due In (Days)</label>
+              <select
+                value={dueDaysInput}
+                onChange={(e) => setDueDaysInput(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white"
               >
-                ✕
-              </button>
+                <option value="3" className="bg-zinc-900">3 Days</option>
+                <option value="7" className="bg-zinc-900">7 Days (1 Week)</option>
+                <option value="14" className="bg-zinc-900">14 Days (2 Weeks)</option>
+                <option value="30" className="bg-zinc-900">30 Days (1 Month)</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreateAssignment} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">Assignment Title *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Week 3: Binary Search on Monotonic Predicates"
-                  value={titleInput}
-                  onChange={(e) => setTitleInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500 transition"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">Target Classroom *</label>
-                <select
-                  required
-                  value={classInput}
-                  onChange={(e) => setClassInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500 transition"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id} className="bg-zinc-900 text-white">
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">
-                  Problems * <span className="text-zinc-500 font-normal">(IDs like 706B, 455A or full URLs)</span>
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder={`706B\nhttps://codeforces.com/problemset/problem/455/A\n189A`}
-                  value={problemInput}
-                  onChange={(e) => setProblemInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500 font-mono transition"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">Due In (Days)</label>
-                  <select
-                    value={dueDaysInput}
-                    onChange={(e) => setDueDaysInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500 transition"
-                  >
-                    <option value="3" className="bg-zinc-900">3 Days</option>
-                    <option value="7" className="bg-zinc-900">7 Days (1 Week)</option>
-                    <option value="14" className="bg-zinc-900">14 Days (2 Weeks)</option>
-                    <option value="30" className="bg-zinc-900">30 Days (1 Month)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">Short Description</label>
-                  <input
-                    type="text"
-                    placeholder="Optional focus note"
-                    value={descInput}
-                    onChange={(e) => setDescInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500 transition"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-1">
-                <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={notifyTelegramInput}
-                    onChange={(e) => setNotifyTelegramInput(e.target.checked)}
-                    className="rounded border-white/20 bg-black/40 text-blue-600 focus:ring-blue-500/40"
-                  />
-                  <span>Announce to Telegram channel immediately via @CodeForcesStudents_Bot 📣</span>
-                </label>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 transition active:scale-[0.98] disabled:opacity-50"
-                >
-                  {submitting ? 'Publishing...' : 'Publish Assignment'}
-                </button>
-              </div>
-            </form>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-300">Short Description</label>
+              <input
+                type="text"
+                placeholder="Optional focus note"
+                value={descInput}
+                onChange={(e) => setDescInput(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="pt-1">
+            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={notifyTelegramInput}
+                onChange={(e) => setNotifyTelegramInput(e.target.checked)}
+                className="rounded border-white/20 bg-black/40 text-blue-600 focus:ring-blue-500/40"
+              />
+              <span>Announce to Telegram channel immediately via @CodeForcesStudents_Bot</span>
+            </label>
+          </div>
+
+          <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+            >
+              {submitting ? 'Publishing...' : 'Publish Assignment'}
+            </button>
+          </div>
+        </form>
+      </AppleModalSheet>
     </div>
   );
 }

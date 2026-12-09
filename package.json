@@ -16,7 +16,8 @@
     "db:generate": "npm run generate --workspace=@cf-hub/database",
     "db:push": "npm run db:push --workspace=@cf-hub/database",
     "db:seed": "npm run seed --workspace=@cf-hub/database",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "tsx --tsconfig apps/web/tsconfig.json tests/e2e/runner.ts"
   },
   "keywords": [
     "codeforces",

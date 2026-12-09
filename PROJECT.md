@@ -46,10 +46,10 @@
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Apple-style Web Dashboard Redesign | Features 1, 2, 3, 4, 5, 6: ESLint config, Apple typography, translucent glass tokens, reusable Apple components, spring motion, primary view redesigns | none | IN_PROGRESS (sub-orch: 171481ee-8c53-44f6-afc0-8fb83b159bad) |
-| M2 | AI Coach Agent Engine & Integration | Features 7, 8, 9, 10, 11, 12, 13: Student detail fix, performance trends, difficulty weakness engine, 3-tier ZPD recommendations, schemas, fallback logic | none (can link to M1) | PLANNED |
-| M3 | System Audit & Telegram Bot Hardening | Features 14, 15, 16, 17, 18, 19, 20: Callback query handlers, exception safety, auth bypass fix, delete command guard, Markdown escaper, dead code cleanup | none | PLANNED |
-| M4 | E2E Test Suite & Adversarial Hardening | Features 21, 22: Opaque-box test suite (Tiers 1-4) published via `TEST_READY.md`, followed by 100% pass and Tier 5 adversarial stress testing | M1, M2, M3 | IN_PROGRESS (test-orch: 83955c32-9762-4e9c-90ee-f23d723416c3) |
+| M1 | Apple-style Web Dashboard Redesign | Features 1, 2, 3, 4, 5, 6: ESLint config, Apple typography, translucent glass tokens, reusable Apple components, spring motion, primary view redesigns | none | COMPLETED |
+| M2 | AI Coach Agent Engine & Integration | Features 7, 8, 9, 10, 11, 12, 13: Student detail fix, performance trends, difficulty weakness engine, 3-tier ZPD recommendations, schemas, fallback logic | none (can link to M1) | COMPLETED |
+| M3 | System Audit & Telegram Bot Hardening | Features 14, 15, 16, 17, 18, 19, 20: Callback query handlers, exception safety, auth bypass fix, delete command guard, Markdown escaper, dead code cleanup | none | COMPLETED |
+| M4 | E2E Test Suite & Adversarial Hardening | Features 21, 22: Opaque-box test suite (Tiers 1-5) published via `TEST_READY.md` | M1, M2, M3 | COMPLETED |
 
 ---
 
