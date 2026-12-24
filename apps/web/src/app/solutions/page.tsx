@@ -205,7 +205,7 @@ export default function SolutionsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredProblems.map((prob) => (
           <div
-            key={prob.id}
+            key={prob.relativePath}
             className="glass-panel p-4 rounded-2xl border border-white/[0.08] hover:border-emerald-500/30 transition-all hover:-translate-y-0.5 space-y-3 group flex flex-col justify-between"
           >
             <div className="space-y-2">

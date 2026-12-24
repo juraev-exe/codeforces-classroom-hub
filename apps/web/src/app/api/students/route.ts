@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { requireAuth, studentJson } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
@@ -11,15 +11,15 @@ export async function GET(req: Request) {
     const search = searchParams.get('search') || undefined;
     await serverStore.syncFromSupabase();
     const students = serverStore.getStudents(classId, search);
-    return NextResponse.json(students);
+    return studentJson(req, students);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
-  const authError = requireAuth(req);
-  if (authError) return authError;
+  // Public on purpose: the /join page enrolls students. Only the teacher may attach a Telegram identity.
+  const isTeacher = !requireAuth(req);
 
   try {
     const body = await req.json();
@@ -61,16 +61,17 @@ export async function POST(req: Request) {
       ? String(telegramUsername).trim().replace(/^@/, '').slice(0, 50)
       : undefined;
 
+    await serverStore.syncFromSupabase();
     const student = await serverStore.addStudent({
       name: trimmedName,
       codeforcesHandle: cleanHandle,
       classId: cleanClassId,
       group: cleanGroup,
       age: parsedAge,
-      telegramChatId: telegramChatId ? String(telegramChatId).trim() : undefined,
-      telegramUsername: cleanTelegramUsername,
+      telegramChatId: isTeacher && telegramChatId ? String(telegramChatId).trim() : undefined,
+      telegramUsername: isTeacher ? cleanTelegramUsername : undefined,
     });
-    return NextResponse.json(student, { status: 201 });
+    return studentJson(req, student, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }

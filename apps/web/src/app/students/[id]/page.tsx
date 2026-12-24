@@ -39,7 +39,7 @@ import {
   Bar,
   CartesianGrid,
 } from 'recharts';
-import { fetchApi } from '@/lib/api';
+import { fetchApi, getAuthHeaders } from '@/lib/api';
 import {
   getRankColor,
   getRankBadgeClass,
@@ -159,7 +159,7 @@ export default function StudentDetailPage() {
       setError(null);
       const [res, settingsData] = await Promise.all([
         fetchApi<StudentDetailResponse>(`/api/students/${id}`),
-        fetch('/api/settings')
+        fetch('/api/settings', { headers: getAuthHeaders() })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ]);

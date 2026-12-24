@@ -345,6 +345,7 @@ function AnalyticsContent() {
   useEffect(() => {
     loadData();
     fetchAiInsights();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedClass]);
 
   // Extract all unique tags and students from recentActivity for filter dropdowns
@@ -1589,7 +1590,7 @@ function AnalyticsContent() {
                           : `https://codeforces.com/problemset/problem/${sub.contestId}/${sub.problemIndex}`;
 
                         return (
-                          <tr key={sub.id} className="hover:bg-white/[0.02] transition-colors">
+                          <tr key={`${sub.studentId}-${sub.id}`} className="hover:bg-white/[0.02] transition-colors">
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-2.5">
                                 <img
@@ -1732,7 +1733,7 @@ function AnalyticsContent() {
 
                   return (
                     <div
-                      key={sub.id}
+                      key={`${sub.studentId}-${sub.id}`}
                       className="glass-panel p-4 rounded-2xl border border-white/[0.08] hover:border-white/20 transition space-y-3 flex flex-col justify-between"
                     >
                       <div className="space-y-2.5">

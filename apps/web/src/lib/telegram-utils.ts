@@ -48,7 +48,7 @@ export async function telegramApi(
   payload: Record<string, any> = {},
   tokenOverride?: string
 ): Promise<{ ok: boolean; result?: any; description?: string; error_code?: number }> {
-  const token = tokenOverride ? tokenOverride.trim() : getBotToken();
+  const token = getBotToken(tokenOverride);
   if (!token) {
     console.error(`[Telegram API] Missing bot token for method ${method}`);
     return { ok: false, description: 'Telegram bot token is not configured.' };

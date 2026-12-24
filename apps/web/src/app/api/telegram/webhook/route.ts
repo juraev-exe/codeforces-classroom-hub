@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { getWebhookSecret, requireAuth, secretsMatch } from '@/lib/auth';
 import { serverStore, fetchCF, type RegistrationSession, type StudentData } from '@/lib/server-store';
 import { diagnoseStudentSync } from '@/lib/ai-coach/ai-coach.service';
 import {
@@ -172,6 +172,8 @@ async function sendNextContestMsg(chatId: number | string) {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Tashkent',
+    timeZoneName: 'short',
   });
   const totalMins = Math.max(0, Math.floor(-nextContest.relativeTimeSeconds / 60));
   const hoursLeft = Math.floor(totalMins / 60);
@@ -213,6 +215,7 @@ async function sendContestsMsg(chatId: number | string, isGroupChat: boolean) {
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'Asia/Tashkent',
       timeZoneName: 'short',
     });
     const hoursLeft = Math.max(0, Math.floor(-c.relativeTimeSeconds / 3600));
@@ -890,13 +893,12 @@ export async function GET(req: Request) {
   if (action === 'set') {
     const customUrl = searchParams.get('url');
     const webhookUrl = customUrl || `${webUrl}/api/telegram/webhook`;
-    const secretToken = process.env.TELEGRAM_WEBHOOK_SECRET;
     const setRes = await telegramApi(
       'setWebhook',
       {
         url: webhookUrl,
         allowed_updates: ['message', 'callback_query'],
-        ...(secretToken ? { secret_token: secretToken } : {}),
+        secret_token: getWebhookSecret(token),
       },
       token
     );
@@ -949,12 +951,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-    if (webhookSecret) {
-      const incomingSecret = req.headers.get('x-telegram-bot-api-secret-token');
-      if (incomingSecret !== webhookSecret) {
-        return NextResponse.json({ error: 'Unauthorized webhook request' }, { status: 401 });
-      }
+    const webhookSecret = getWebhookSecret(getBotToken(serverStore.getSettings().telegramBotToken));
+    if (!secretsMatch(req.headers.get('x-telegram-bot-api-secret-token'), webhookSecret)) {
+      return NextResponse.json({ error: 'Unauthorized webhook request' }, { status: 401 });
     }
 
     const update = await req.json();
@@ -1174,11 +1173,13 @@ export async function POST(req: Request) {
         }
         const targetHandle = data.slice('cb_admin_reject:'.length).trim();
         await answerCallbackQuery(callbackId, `Removing @${targetHandle}...`);
-        const deleted = await serverStore.deleteStudent(targetHandle);
+        const deleted = await serverStore.deleteStudent(targetHandle).catch(() => null);
         await sendHtmlMessage(
           chatId,
           deleted
             ? `🗑️ Student <code>@${escapeHtml(targetHandle)}</code> was removed from the classroom.`
+            : deleted === null
+            ? `⚠️ Could not reach the database. Nothing was removed, please try again.`
             : `❌ Student <code>@${escapeHtml(targetHandle)}</code> was not found.`
         );
       } else {
@@ -1669,11 +1670,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
 
-      const deleted = await serverStore.deleteStudent(targetHandle);
+      const deleted = await serverStore.deleteStudent(targetHandle).catch(() => null);
       await sendHtmlMessage(
         chatId,
         deleted
           ? `🗑️ Student <code>@${escapeHtml(targetHandle)}</code> has been removed from the classroom and database.`
+          : deleted === null
+          ? `⚠️ Could not reach the database. Nothing was removed, please try again.`
           : `❌ Student with handle <code>@${escapeHtml(targetHandle)}</code> was not found.`
       );
       return NextResponse.json({ ok: true });
@@ -1802,18 +1805,11 @@ export async function POST(req: Request) {
       const classes = serverStore.getClassrooms();
       const classId = classes[0]?.id || 'class-algorithms-2026';
 
-      const assignment = await serverStore.addAssignment({
-        title,
-        classId,
-        problemInput,
-        dueDate,
-      });
-
-      if (assignment.problems.length === 0) {
-        await sendHtmlMessage(
-          chatId,
-          `⚠️ No valid Codeforces problem IDs found in <code>${escapeHtml(problemInput)}</code>. Use format like <code>706B 455A</code>.`
-        );
+      let assignment;
+      try {
+        assignment = await serverStore.addAssignment({ title, classId, problemInput, dueDate });
+      } catch (err: any) {
+        await sendHtmlMessage(chatId, `⚠️ ${escapeHtml(err.message)}`);
         return NextResponse.json({ ok: true });
       }
 

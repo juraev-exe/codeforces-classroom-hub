@@ -12,6 +12,7 @@ export async function POST(
   if (authError) return authError;
 
   try {
+    await serverStore.syncFromSupabase();
     const student = await serverStore.syncStudent(params.id);
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });

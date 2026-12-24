@@ -197,6 +197,7 @@ export default function SettingsPage() {
     fetchSettings();
     fetchWebhookInfo();
     fetchDemoStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function fetchDemoStatus() {
@@ -237,7 +238,11 @@ export default function SettingsPage() {
 # Copy directly into Vercel Project Settings -> Environment Variables
 
 NEXT_PUBLIC_APP_URL=https://your-academy.vercel.app
-NEXT_PUBLIC_ADMIN_PIN=2026
+
+# Required. Your teacher sign-in key, at least 16 random characters. Never prefix it with NEXT_PUBLIC_
+ADMIN_API_KEY=
+# Required for scheduled alerts. A different random value, at least 16 characters
+CRON_SECRET=
 
 # Telegram Bot Automation (from @BotFather)
 TELEGRAM_BOT_TOKEN=${settings.telegramBotToken || 'YOUR_BOT_TOKEN_FROM_BOTFATHER'}
@@ -247,9 +252,9 @@ TELEGRAM_ADMIN_IDS=${settings.telegramAdminIds || 'YOUR_TELEGRAM_USER_ID'}
 CODEFORCES_API_KEY=${settings.cfApiKey || ''}
 CODEFORCES_API_SECRET=${settings.cfApiSecret || ''}
 
-# Optional Supabase Database Mirror (for 100% persistent cloud SQL storage)
-NEXT_PUBLIC_SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
+# Required to keep data on Vercel. Secret key (sb_secret_...) from Supabase > Settings > API Keys.
+# Never prefix it with NEXT_PUBLIC_
+SUPABASE_SECRET_KEY=
 `;
     navigator.clipboard.writeText(envTemplate);
     setCopiedEnv(true);
@@ -276,7 +281,7 @@ SUPABASE_SERVICE_ROLE_KEY=
         triggerStatus('success', '24/7 Cloud Webhook linked with Telegram! Works even with PC off. ✅');
         fetchWebhookInfo();
       } else {
-        triggerStatus('error', data.telegram?.description || 'Failed to register webhook with Telegram');
+        triggerStatus('error', data.error || data.telegram?.description || 'Failed to register webhook with Telegram');
       }
     } catch {
       triggerStatus('error', 'Network error linking Telegram webhook');
@@ -294,7 +299,7 @@ SUPABASE_SERVICE_ROLE_KEY=
         triggerStatus('info', 'Webhook removed. Telegram bot switched to local polling mode.');
         fetchWebhookInfo();
       } else {
-        triggerStatus('error', 'Failed to remove webhook');
+        triggerStatus('error', data.error || 'Failed to remove webhook');
       }
     } catch {
       triggerStatus('error', 'Network error unsetting webhook');
@@ -316,6 +321,10 @@ SUPABASE_SERVICE_ROLE_KEY=
           }));
         }
         if (data.health) setHealth(data.health);
+        else triggerStatus('error', 'Sign in as the teacher to view and change these settings.');
+      } else {
+        const err = await res.json();
+        triggerStatus('error', err.error || 'Failed to load platform settings');
       }
     } catch {
       triggerStatus('error', 'Failed to load platform settings');
@@ -394,6 +403,8 @@ SUPABASE_SERVICE_ROLE_KEY=
             ? `Alert dispatched for ${count} upcoming contest(s)!`
             : 'Contest scan complete: No contests starting in <30 mins.'
         );
+      } else {
+        triggerStatus('error', data.error || 'Failed to execute contest scan');
       }
     } catch {
       triggerStatus('error', 'Failed to execute contest scan');
@@ -413,6 +424,9 @@ SUPABASE_SERVICE_ROLE_KEY=
         const data = await res.json();
         if (data.health) setHealth(data.health);
         triggerStatus('success', 'Telemetry cache cleared. Next visit will pull fresh data.');
+      } else {
+        const err = await res.json();
+        triggerStatus('error', err.error || 'Failed to clear cache');
       }
     } catch {
       triggerStatus('error', 'Failed to clear cache');

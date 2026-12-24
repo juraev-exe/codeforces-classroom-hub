@@ -57,10 +57,9 @@ export async function POST(req: Request) {
     }
 
     if (type === 'contest_check') {
-      const [contestAlerts, ratingDigests] = await Promise.all([
-        serverStore.checkContestAlerts(),
-        serverStore.checkPostContestDigests(),
-      ]);
+      // Sequential: both rewrite the shared sent_alerts list
+      const contestAlerts = await serverStore.checkContestAlerts();
+      const ratingDigests = await serverStore.checkPostContestDigests();
       return NextResponse.json({
         success: true,
         alerted: contestAlerts.alerted,

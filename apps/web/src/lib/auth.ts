@@ -1,35 +1,64 @@
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 
+const MIN_ADMIN_KEY_LENGTH = 16;
+
+/** Constant-time comparison; false when either side is empty. */
+export function secretsMatch(given: string | null | undefined, expected: string | null | undefined): boolean {
+  if (!given || !expected) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(given), digest(expected));
+}
+
+/**
+ * Secret Telegram sends with every webhook update. Derived from the bot token when
+ * TELEGRAM_WEBHOOK_SECRET is unset, so the webhook is never open. Empty without a token.
+ */
+export function getWebhookSecret(botToken: string): string {
+  if (process.env.TELEGRAM_WEBHOOK_SECRET) return process.env.TELEGRAM_WEBHOOK_SECRET;
+  return botToken ? createHmac('sha256', botToken).update('telegram-webhook').digest('hex') : '';
+}
+
+const PRIVATE_STUDENT_FIELDS = new Set(['age', 'telegramChatId', 'telegramUsername']);
+
+/** JSON response that leaves out private student fields unless the caller is the teacher. */
+export function studentJson(req: Request, data: unknown, init?: ResponseInit): NextResponse {
+  if (!requireAuth(req)) return NextResponse.json(data, init);
+  const visible = JSON.stringify(data, (key, value) => (PRIVATE_STUDENT_FIELDS.has(key) ? undefined : value));
+  return NextResponse.json(JSON.parse(visible), init);
+}
+
+/** Null when the caller is the teacher, otherwise the error response to return. */
 export function requireAuth(req: Request): NextResponse | null {
-  // Allow single-tenant / local cockpit mode by default unless REQUIRE_AUTH is explicitly set to 'true'
-  if (process.env.REQUIRE_AUTH !== 'true') {
+  // Closed by default. REQUIRE_AUTH=false opens a local run only, never a Vercel deployment.
+  if (process.env.REQUIRE_AUTH === 'false' && !process.env.VERCEL) {
     return null;
   }
 
-  // Allow custom admin key or cron secret for automation / CI
-  const adminKey = process.env.ADMIN_API_KEY || process.env.CRON_SECRET;
-  if (adminKey) {
-    const customHeader = req.headers.get('x-admin-key');
-    if (customHeader === adminKey) return null;
-    const authHeader = req.headers.get('authorization');
-    if (authHeader === `Bearer ${adminKey}`) return null;
-  }
-
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) {
-    console.error('JWT_SECRET must be configured with at least 32 characters when REQUIRE_AUTH=true.');
-    return NextResponse.json({ error: 'Authentication is not configured.' }, { status: 503 });
-  }
-
   const authorization = req.headers.get('authorization');
-  if (!authorization?.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
+
+  const adminKey = process.env.ADMIN_API_KEY || process.env.CRON_SECRET || '';
+  const adminKeyUsable = adminKey.length >= MIN_ADMIN_KEY_LENGTH;
+  if (adminKeyUsable && (secretsMatch(req.headers.get('x-admin-key'), adminKey) || secretsMatch(token, adminKey))) {
+    return null;
   }
 
-  const token = authorization.slice(7);
+  const secret = process.env.JWT_SECRET || '';
+  const jwtUsable = secret.length >= 32;
+  if (!adminKeyUsable && !jwtUsable) {
+    return NextResponse.json(
+      { error: `Sign-in is not set up. Set ADMIN_API_KEY (at least ${MIN_ADMIN_KEY_LENGTH} characters) on the server.` },
+      { status: 503 }
+    );
+  }
+
+  if (!token) {
+    return NextResponse.json({ error: 'Please sign in as the teacher first.' }, { status: 401 });
+  }
+
   const parts = token.split('.');
-  if (parts.length !== 3) {
+  if (!jwtUsable || parts.length !== 3) {
     return NextResponse.json({ error: 'Invalid or expired token.' }, { status: 401 });
   }
 
