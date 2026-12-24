@@ -24,7 +24,7 @@ import {
   Activity,
   LineChart as LineChartIcon,
 } from 'lucide-react';
-import { fetchApi } from '@/lib/api';
+import { fetchApi, getAuthHeaders } from '@/lib/api';
 import { getRankColor, getRankBadgeClass } from '@/lib/cf-utils';
 import {
   AppleGlassCard,
@@ -135,7 +135,7 @@ export default function StudentsPage() {
       // removed students. Skipped in demo mode, which would enroll demo students for real.
       if (
         typeof window !== 'undefined' &&
-        localStorage.getItem('cf_hub_token') &&
+        getAuthHeaders().Authorization &&
         Array.isArray(studentsData) &&
         !studentsData.some((s) => s.id.startsWith('demo-student-'))
       ) {

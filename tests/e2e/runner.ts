@@ -819,6 +819,120 @@ async function main() {
     await withEnv({ CRON_SECRET: 'cron-secret-0123456789' }, async () => assert.equal((await run()).status, 401));
   });
 
+  const signIn = async (key: string) => {
+    const route = await import('../../apps/web/src/app/api/auth/session/route');
+    return route.POST(new Request(`${BASE}/api/auth/session`, { method: 'POST', body: JSON.stringify({ key }) }));
+  };
+
+  await runCase('Security', 'The teacher key is swapped for a sign-in that expires', async () => {
+    await withEnv({}, async () => assert.equal((await signIn(ADMIN)).status, 503));
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      assert.equal((await signIn('wrong')).status, 401);
+      const { token } = await (await signIn(ADMIN)).json();
+      assert.ok(!token.includes(ADMIN));
+      const auth = { Authorization: `Bearer ${token}` };
+      assert.equal(await writeStatus(auth), 400, 'the sign-in must get past auth to validation');
+      const [head, body, sig] = token.split('.');
+      const forged = Buffer.from(JSON.stringify({ id: 'x', role: 'teacher', exp: 9999999999 })).toString('base64url');
+      assert.equal(await writeStatus({ Authorization: `Bearer ${head}.${forged}.${sig}` }), 401);
+
+      const realNow = Date.now;
+      const at = (hours: number) => { Date.now = () => realNow() + hours * 3600 * 1000; };
+      try {
+        at(11);
+        assert.equal(await writeStatus(auth), 400);
+        at(13);
+        assert.equal(await writeStatus(auth), 401);
+      } finally {
+        Date.now = realNow;
+      }
+      process.env.ADMIN_API_KEY = 'another-admin-key-0123456789';
+      assert.equal(await writeStatus(auth), 401, 'changing the key must cancel old sign-ins');
+    });
+  });
+
+  await runCase('Security', 'The browser drops expired sign-ins and raw keys', async () => {
+    const { getAuthHeaders } = await import('../../apps/web/src/lib/api');
+    const store = new Map<string, string>();
+    const g = globalThis as any;
+    const saved = [g.window, Object.getOwnPropertyDescriptor(g, 'localStorage')] as const;
+    g.window = {};
+    Object.defineProperty(g, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        removeItem: (k: string) => store.delete(k),
+      },
+    });
+    const jwt = (exp: number) => `h.${Buffer.from(JSON.stringify({ exp, name: 'Ünal' })).toString('base64url')}.s`;
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      store.set('cf_hub_token', jwt(now + 60));
+      assert.equal(getAuthHeaders().Authorization, `Bearer ${jwt(now + 60)}`);
+      for (const bad of [jwt(now - 60), ADMIN, 'a.b.c']) {
+        store.set('cf_hub_token', bad);
+        assert.deepEqual(getAuthHeaders(), {});
+        assert.equal(store.has('cf_hub_token'), false);
+      }
+    } finally {
+      if (saved[0] === undefined) delete g.window;
+      else g.window = saved[0];
+      if (saved[1]) Object.defineProperty(g, 'localStorage', saved[1]);
+      else delete g.localStorage;
+    }
+  });
+
+  await runCase('Security', 'The hourly limit counts exactly and is shared between servers', async () => {
+    const { getBotState, setBotState } = serverStore;
+    let db: any = null;
+    const wait = () => new Promise((r) => setTimeout(r, Math.random() * 5));
+    serverStore.getBotState = (async () => (await wait(), db)) as any;
+    serverStore.setBotState = (async (_k: string, v: any) => { await wait(); db = v; }) as any;
+    const hit = () => serverStore.checkAndIncrementRateLimit('e2e', 40);
+    try {
+      const class30 = await Promise.all(Array.from({ length: 30 }, hit));
+      assert.ok(class30.every((r) => r.allowed), 'a class joining at once must all get in');
+      assert.equal((await hit()).remaining, 9);
+      db = { ...db, count: db.count + 5 }; // another server let five more in
+      assert.equal((await hit()).remaining, 3);
+      for (let i = 0; i < 3; i++) assert.equal((await hit()).allowed, true);
+      assert.equal((await hit()).allowed, false);
+    } finally {
+      Object.assign(serverStore, { getBotState, setBotState });
+    }
+  });
+
+  await runCase('Security', 'Public sign-ups are limited but the teacher is not', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const realAdd = serverStore.addStudent;
+    let added = 0;
+    serverStore.addStudent = (async (d: any) => (added++, { id: 'x', ...d })) as any;
+    const join = async (ip: string, headers = {}) =>
+      (await studentsRoute.POST(
+        new Request(`${BASE}/api/students`, {
+          method: 'POST',
+          headers: { 'x-real-ip': ip, ...headers },
+          body: JSON.stringify({ name: 'New', codeforcesHandle: 'newbie', classId: 'c' }),
+        })
+      )).status;
+    try {
+      await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        const burst = await Promise.all(Array.from({ length: 45 }, () => join('10.0.0.1')));
+        assert.equal(burst.filter((s) => s === 201).length, 40, 'a whole class can join, a script cannot');
+        assert.equal(burst.filter((s) => s === 429).length, 5);
+        assert.equal(added, 40);
+        assert.equal(await join('10.0.0.2'), 201, 'another connection is not affected');
+        assert.equal(await join('10.0.0.1', asAdmin), 201);
+
+        await hydrate(Array.from({ length: 500 }, (_, i) => row(`student-${i}`, `h_${i}`, 1000)));
+        assert.equal(await join('10.0.0.3'), 403);
+        assert.equal(await join('10.0.0.3', asAdmin), 201);
+      });
+    } finally {
+      serverStore.addStudent = realAdd;
+    }
+  });
+
   const supabaseLib = await import('../../apps/web/src/lib/supabase');
 
   await runCase('Security', 'The database is only reached with the server key', async () => {

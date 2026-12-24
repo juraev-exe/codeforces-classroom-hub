@@ -2041,7 +2041,7 @@ export async function POST(req: Request) {
     }
 
     if (!isTeacher && fromId) {
-      const rl = await serverStore.checkAndIncrementAiRateLimit(fromId, 10);
+      const rl = await serverStore.checkAndIncrementRateLimit(fromId, 10);
       if (!rl.allowed) {
         await sendHtmlMessage(
           chatId,

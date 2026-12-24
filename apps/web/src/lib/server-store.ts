@@ -310,6 +310,8 @@ export interface BotConfig {
 let memoryStore = loadStore();
 let supabaseHydrated = false;
 let cachedBotConfig: BotConfig | null = null;
+// synced: the database count already included in own + others
+const rateLimits = new Map<string, { own: number; others: number; synced: number; resetAt: number }>();
 
 export async function sendTelegramNotification(
   text: string,
@@ -506,24 +508,36 @@ export const serverStore = {
     await this.setBotState('sent_alerts', capped);
   },
 
-  async checkAndIncrementAiRateLimit(
-    userId: string,
-    limitPerHour: number = 10
+  async checkAndIncrementRateLimit(
+    id: string,
+    limitPerHour: number
   ): Promise<{ allowed: boolean; remaining: number }> {
-    const key = `ratelimit:${userId}`;
+    const key = `ratelimit:${id}`;
     const now = Date.now();
-    const windowMs = 3600 * 1000;
-    const current = await this.getBotState<{ count: number; resetAt: number }>(key);
-    if (!current || typeof current.resetAt !== 'number' || now > current.resetAt) {
-      await this.setBotState(key, { count: 1, resetAt: now + windowMs });
-      return { allowed: true, remaining: Math.max(0, limitPerHour - 1) };
+    if (rateLimits.size > 1000) {
+      rateLimits.forEach((v, k) => { if (now > v.resetAt) rateLimits.delete(k); });
     }
-    if (current.count >= limitPerHour) {
-      return { allowed: false, remaining: 0 };
+
+    // Each request takes its place in memory before any await, so parallel requests can't all slip
+    // through. The database adds what other server instances have let in.
+    let entry = rateLimits.get(key);
+    if (!entry || now > entry.resetAt) {
+      entry = { own: 0, others: 0, synced: 0, resetAt: now + 3600 * 1000 };
+      rateLimits.set(key, entry);
     }
-    const nextCount = current.count + 1;
-    await this.setBotState(key, { count: nextCount, resetAt: current.resetAt });
-    return { allowed: true, remaining: Math.max(0, limitPerHour - nextCount) };
+    const place = ++entry.own;
+    if (place + entry.others > limitPerHour) return { allowed: false, remaining: 0 };
+
+    const remote = await this.getBotState<{ count: number; resetAt: number }>(key);
+    if (remote && typeof remote.resetAt === 'number' && now <= remote.resetAt) {
+      entry.others += Math.max(0, remote.count - entry.synced);
+      entry.resetAt = remote.resetAt;
+    }
+    const total = entry.own + entry.others;
+    entry.synced = total;
+    if (place + entry.others > limitPerHour) return { allowed: false, remaining: 0 };
+    await this.setBotState(key, { count: total, resetAt: entry.resetAt });
+    return { allowed: true, remaining: limitPerHour - place - entry.others };
   },
 
   async getRegistrationSessionAsync(chatId: string | number): Promise<RegistrationSession | null> {

@@ -43,14 +43,17 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const key = teacherKey.trim();
-      const res = await fetch('/api/settings', { headers: { Authorization: `Bearer ${key}` } });
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: teacherKey }),
+      });
+      const data = await res.json();
       if (res.ok) {
-        localStorage.setItem('cf_hub_token', key);
+        localStorage.setItem('cf_hub_token', data.token);
         router.push('/');
       } else {
-        const data = await res.json();
-        setError(res.status === 401 ? 'That teacher key is not correct.' : data.error || 'Sign in failed');
+        setError(data.error || 'Sign in failed');
       }
     } catch {
       setError('Could not sign in. Check the key and your connection.');

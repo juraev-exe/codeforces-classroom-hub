@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
-import { requireAuth, studentJson } from '@/lib/auth';
+import { getClientId, requireAuth, studentJson } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
+
+// A whole class often shares one school connection, so this must stay above a class size
+const PUBLIC_JOINS_PER_HOUR = 40;
+const PUBLIC_ROSTER_LIMIT = 500;
 
 export async function GET(req: Request) {
   try {
@@ -61,7 +65,20 @@ export async function POST(req: Request) {
       ? String(telegramUsername).trim().replace(/^@/, '').slice(0, 50)
       : undefined;
 
+    if (!isTeacher) {
+      const limit = await serverStore.checkAndIncrementRateLimit(`join:${getClientId(req)}`, PUBLIC_JOINS_PER_HOUR);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many sign-ups from this connection. Please try again in an hour.' },
+          { status: 429 }
+        );
+      }
+    }
+
     await serverStore.syncFromSupabase();
+    if (!isTeacher && serverStore.getStudents().length >= PUBLIC_ROSTER_LIMIT) {
+      return NextResponse.json({ error: 'Sign-ups are full. Please ask your teacher to add you.' }, { status: 403 });
+    }
     const student = await serverStore.addStudent({
       name: trimmedName,
       codeforcesHandle: cleanHandle,
