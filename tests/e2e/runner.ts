@@ -313,13 +313,15 @@ async function main() {
     assert.equal(coachPostJson.success, true);
     assert.ok(typeof coachPostJson.answer === 'string' && coachPostJson.answer.length > 20);
 
+    process.env.ADMIN_API_KEY = 'test-admin-key-0123456789';
     const aiRes = await postAiApi(
       new Request('http://localhost:3000/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.ADMIN_API_KEY}` },
         body: JSON.stringify({ question: 'Analyze weak topics' }),
       })
     );
+    delete process.env.ADMIN_API_KEY;
     assert.equal(aiRes.status, 200);
     const aiJson = await aiRes.json();
     assert.equal(aiJson.success, true);
@@ -817,6 +819,70 @@ async function main() {
     const run = (headers = {}) => cronRoute.GET(new Request(`${BASE}/api/telegram/cron`, { headers }));
     await withEnv({}, async () => assert.equal((await run()).status, 503));
     await withEnv({ CRON_SECRET: 'cron-secret-0123456789' }, async () => assert.equal((await run()).status, 401));
+  });
+
+  // Runs fn with a paid AI key set, and returns how many times the paid AI was called
+  const countPaidAiCalls = async (fn: () => Promise<void>) => {
+    let calls = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: any, init?: any) => {
+      if (!String(input).includes('generativelanguage.googleapis.com')) return realFetch(input, init);
+      calls++;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'paid answer' }] } }] }));
+    }) as typeof fetch;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    try {
+      await fn();
+    } finally {
+      delete process.env.GEMINI_API_KEY;
+      globalThis.fetch = realFetch;
+    }
+    return calls;
+  };
+  const askAi = (body: object, headers: Record<string, string> = {}) =>
+    postAiApi(new Request(`${BASE}/api/ai`, { method: 'POST', headers, body: JSON.stringify(body) }));
+  const askCoach = (body: object, headers: Record<string, string> = {}) =>
+    postCoachApi(new Request(`${BASE}/api/ai/coach`, { method: 'POST', headers, body: JSON.stringify(body) }));
+  const readCoach = (query: string, headers: Record<string, string> = {}) =>
+    getCoachApi(new Request(`${BASE}/api/ai/coach${query}`, { headers }));
+
+  await runCase('Security', 'Visitors cannot spend the paid AI credit', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(async () => {
+      for (const [env, status] of [[{}, 503], [{ ADMIN_API_KEY: ADMIN }, 401]] as const) {
+        await withEnv(env, async () => {
+          assert.equal((await askAi({ question: 'hi' })).status, status);
+          assert.equal((await askCoach({ question: 'hi' })).status, status, 'the paid AI is the default');
+          assert.equal((await askCoach({ studentId: 'student-1', useLLM: true })).status, status);
+          assert.equal((await readCoach('?useLLM=true')).status, status);
+          assert.equal((await readCoach('?studentId=student-1&useLLM=true')).status, status);
+        });
+      }
+    });
+    assert.equal(calls, 0);
+  });
+
+  await runCase('Security', 'The teacher can use the paid AI', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(() =>
+      withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        assert.equal((await (await askAi({ question: 'hi' }, asAdmin)).json()).analysis, 'paid answer');
+        assert.equal((await (await askCoach({ studentId: 'student-1' }, asAdmin)).json()).answer, 'paid answer');
+        assert.equal((await readCoach('?useLLM=true', asAdmin)).status, 200);
+      })
+    );
+    assert.equal(calls, 3);
+  });
+
+  await runCase('Security', 'Visitors still get the free built-in diagnostics', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(() =>
+      withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        assert.equal((await readCoach('?studentId=student-1')).status, 200);
+        assert.equal((await askCoach({ question: 'hi', useLLM: false })).status, 200);
+      })
+    );
+    assert.equal(calls, 0);
   });
 
   const signIn = async (key: string) => {

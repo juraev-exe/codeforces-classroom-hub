@@ -156,6 +156,7 @@ function AnalyticsContent() {
   const [aiAnalysis, setAiAnalysis] = useState<string>('');
   const [aiRecommendedProblems, setAiRecommendedProblems] = useState<AICoachProblemRecommendation[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [aiQuery, setAiQuery] = useState('');
   const [aiHistory, setAiHistory] = useState<{ q: string; a: string; time: string }[]>([]);
 
@@ -188,12 +189,11 @@ function AnalyticsContent() {
   async function fetchAiInsights(prompt?: string) {
     try {
       setAiLoading(true);
-      const res = await fetch('/api/ai', {
+      setAiError('');
+      const data = await fetchApi<any>('/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: prompt || '' }),
       });
-      const data = await res.json();
       if (data.success && data.analysis) {
         setAiAnalysis(data.analysis);
         if (Array.isArray(data.recommendedProblems)) {
@@ -207,8 +207,8 @@ function AnalyticsContent() {
           setAiQuery('');
         }
       }
-    } catch (e) {
-      console.error('AI error:', e);
+    } catch (e: any) {
+      setAiError(e.message || 'AI Coach is not available right now.');
     } finally {
       setAiLoading(false);
     }
@@ -889,6 +889,7 @@ function AnalyticsContent() {
                   {aiAnalysis || "Classroom telemetry synchronized. Average rating stands at " + summary.averageRating + " with " + summary.totalSolvedProblems + " total problems solved."}
                 </div>
               )}
+              {aiError && <p role="alert" className="text-xs text-amber-300">AI Coach: {aiError}</p>}
             </div>
 
             {/* Quick Interactive Prompt Bar */}
@@ -2323,6 +2324,7 @@ function AnalyticsContent() {
                   aiAnalysis || 'Classroom telemetry synchronized. All students active.'
                 )}
               </div>
+              {aiError && <p role="alert" className="text-xs text-amber-300">AI Coach: {aiError}</p>}
             </div>
           </AppleGlassCard>
 

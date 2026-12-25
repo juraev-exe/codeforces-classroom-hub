@@ -217,20 +217,14 @@ export default function StudentDetailPage() {
       setCoachError(null);
       setLastAskedPrompt(trimmed);
 
-      const response = await fetch('/api/ai/coach', {
+      const payload = await fetchApi<any>('/api/ai/coach', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           studentId: data.student.id,
           question: trimmed,
           useLLM: true,
         }),
       });
-
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) {
-        throw new Error(payload?.error || 'Unable to reach AI Coach right now.');
-      }
 
       if (payload.diagnostic) {
         setDiagnostic(payload.diagnostic);

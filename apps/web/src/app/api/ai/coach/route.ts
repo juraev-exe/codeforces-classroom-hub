@@ -1,15 +1,19 @@
 import { NextResponse } from 'next/server';
+import { requireAuth } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 import { diagnoseClassroom, diagnoseStudent } from '@/lib/ai-coach/ai-coach.service';
 
 export const dynamic = 'force-dynamic';
 
+// Paid AI (useLLM) is for the teacher only. The free built-in diagnostics stay public.
 export async function GET(req: Request) {
   try {
-    await serverStore.syncFromSupabase().catch(() => {});
     const { searchParams } = new URL(req.url);
     const target = (searchParams.get('studentId') || searchParams.get('handle') || '').trim();
     const useLLM = searchParams.get('useLLM') === 'true';
+    const authError = useLLM ? requireAuth(req) : null;
+    if (authError) return authError;
+    await serverStore.syncFromSupabase().catch(() => {});
 
     if (target) {
       const cleanTarget = target.replace(/^@/, '');
@@ -49,7 +53,6 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    await serverStore.syncFromSupabase().catch(() => {});
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return NextResponse.json(
@@ -64,6 +67,9 @@ export async function POST(req: Request) {
       .replace(/^@/, '')
       .trim();
     const useLLM = body.useLLM !== false;
+    const authError = useLLM ? requireAuth(req) : null;
+    if (authError) return authError;
+    await serverStore.syncFromSupabase().catch(() => {});
 
     if (target) {
       const student = serverStore.getStudentById(target);
