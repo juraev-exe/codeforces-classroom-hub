@@ -14,6 +14,7 @@ export async function POST(req: Request) {
     if (!id) {
       return NextResponse.json({ error: 'ID parameter is required' }, { status: 400 });
     }
+    await serverStore.syncFromSupabase();
     const student = await serverStore.syncStudent(id);
     if (!student) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });

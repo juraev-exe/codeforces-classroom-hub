@@ -62,6 +62,10 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     if (!name || !email || !password || !role) {
       return res.status(400).json({ error: 'Name, email, password, and role are required.' });
     }
+    // Public endpoint: never accept the privileged 'teacher'/'admin' roles that requireAuth trusts
+    if (role !== 'TEACHER' && role !== 'STUDENT') {
+      return res.status(400).json({ error: 'Role must be TEACHER or STUDENT.' });
+    }
     const result = await authService.register({ name, email, password, role, codeforcesHandle });
     res.json(result);
   } catch (err: any) {
@@ -250,7 +254,9 @@ app.get('/api/classes/:id/leaderboard', async (req: Request, res: Response) => {
 // Global Leaderboard and Analytics
 app.get('/api/leaderboard', async (req: Request, res: Response) => {
   try {
-    const leaderboard = await classesService.getLeaderboard();
+    const leaderboard = await classesService.getLeaderboard(
+      typeof req.query.classId === 'string' ? req.query.classId : undefined
+    );
     res.json(leaderboard);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch leaderboard' });
@@ -259,7 +265,9 @@ app.get('/api/leaderboard', async (req: Request, res: Response) => {
 
 app.get('/api/analytics', async (req: Request, res: Response) => {
   try {
-    const analytics = await classesService.getClassAnalytics();
+    const analytics = await classesService.getClassAnalytics(
+      typeof req.query.classId === 'string' ? req.query.classId : undefined
+    );
     res.json(analytics);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch analytics' });

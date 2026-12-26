@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAuth } from '@/lib/auth';
 import { serverStore, sendTelegramNotification } from '@/lib/server-store';
 import { escapeHtml, getWebUrl } from '@/lib/telegram-utils';
 
@@ -8,6 +9,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const classId = searchParams.get('classId') || undefined;
+    await serverStore.syncFromSupabase();
     const assignments = serverStore.getAssignments(classId);
     return NextResponse.json(assignments);
   } catch (err: any) {
@@ -16,6 +18,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const authError = requireAuth(req);
+  if (authError) return authError;
+
   try {
     const body = await req.json();
     const { title, description, classId, problemInput, dueDate, notifyTelegram } = body;
@@ -64,6 +69,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const authError = requireAuth(req);
+  if (authError) return authError;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -71,7 +79,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Assignment ID is required' }, { status: 400 });
     }
 
-    const success = serverStore.deleteAssignment(id);
+    const success = await serverStore.deleteAssignment(id);
     if (!success) {
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
     }

@@ -21,7 +21,7 @@ const token = process.env.TELEGRAM_BOT_TOKEN;
 const apiUrl = (process.env.API_URL || 'https://codeforces-classroom-hub.vercel.app').replace(/\/+$/, '');
 const webUrl = (process.env.WEB_URL || 'https://codeforces-classroom-hub.vercel.app').replace(/\/+$/, '');
 const teacherHandle = (process.env.TEACHER_HANDLE || 'AbubakrJ').replace(/^@/, '').trim();
-const adminAuthToken = (process.env.ADMIN_PASSWORD || process.env.TEACHER_TOKEN || '').trim();
+const adminAuthToken = (process.env.ADMIN_API_KEY || process.env.ADMIN_PASSWORD || process.env.TEACHER_TOKEN || '').trim();
 const adminIds = (process.env.TELEGRAM_ADMIN_IDS || '')
   .split(',')
   .map((s) => s.trim())
@@ -80,7 +80,10 @@ async function apiPost<T>(endpoint: string, body: any): Promise<T> {
   const norm = normalizeEndpoint(endpoint);
   const res = await fetch(`${apiUrl}${norm}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(adminAuthToken ? { Authorization: `Bearer ${adminAuthToken}` } : {}),
+    },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -660,7 +663,7 @@ bot.command(['delete', 'remove'], async (ctx) => {
 
   if (!adminAuthToken) {
     return ctx.reply(
-      `⚠️ <code>ADMIN_PASSWORD</code> is not configured in local bot env; use the 24/7 cloud webhook or dashboard to delete students.`,
+      `⚠️ <code>ADMIN_API_KEY</code> is not configured in local bot env; use the 24/7 cloud webhook or dashboard to delete students.`,
       { parse_mode: 'HTML' }
     );
   }

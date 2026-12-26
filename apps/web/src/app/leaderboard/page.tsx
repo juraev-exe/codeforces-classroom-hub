@@ -20,7 +20,7 @@ import {
   EyeOff,
   Download,
 } from 'lucide-react';
-import { fetchApi } from '@/lib/api';
+import { fetchApi, getAuthHeaders } from '@/lib/api';
 import { getRankColor, getRankBadgeClass } from '@/lib/cf-utils';
 import {
   AppleGlassCard,
@@ -53,11 +53,13 @@ function LeaderboardContent() {
   async function loadData() {
     try {
       setLoading(true);
-      const url = selectedClass ? `/api/classes/${selectedClass}/leaderboard` : '/api/leaderboard';
+      const url = selectedClass
+        ? `/api/leaderboard?classId=${encodeURIComponent(selectedClass)}`
+        : '/api/leaderboard';
       const [lbData, classesData, settingsRes] = await Promise.all([
         fetchApi<LeaderboardEntry[]>(url),
         fetchApi<Classroom[]>('/api/classes'),
-        fetch('/api/settings').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/settings', { headers: getAuthHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
       setLeaderboard(Array.isArray(lbData) ? lbData : []);
@@ -86,6 +88,7 @@ function LeaderboardContent() {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedClass]);
 
   const rankedLeaderboard = useMemo(() => {

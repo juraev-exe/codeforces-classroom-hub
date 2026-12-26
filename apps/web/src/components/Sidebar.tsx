@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { getAuthHeaders } from '@/lib/api';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -91,7 +92,7 @@ export function Sidebar() {
   });
 
   useEffect(() => {
-    fetch('/api/settings')
+    fetch('/api/settings', { headers: getAuthHeaders() })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.settings) {
@@ -294,7 +295,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => {
-                localStorage.removeItem('token');
+                localStorage.removeItem('cf_hub_token');
                 window.location.href = '/login';
               }}
               className="flex-1 py-1.5 text-[11px] font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 rounded-[8px]"

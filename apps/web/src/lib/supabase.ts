@@ -1,23 +1,34 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  process.env.SUPABASE_URL ||
-  'https://dplomuzilxqhhjeyjxix.supabase.co';
-
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  'sb_publishable_L_J8NwZBnLqp5xr7RcJumw_tJQIhDnm';
-
-if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NODE_ENV === 'development') {
-  console.info('[Supabase] Using default configured project dplomuzilxqhhjeyjxix');
+// Server only. This key bypasses Row Level Security, so never import this file from a client
+// component and never give the variable a NEXT_PUBLIC_ name.
+export function getServerKey(env: Record<string, string | undefined> = process.env): string | undefined {
+  const key = (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return key && !key.startsWith('sb_publishable_') ? key : undefined;
 }
 
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-  },
-});
+export function createServerClient(key: string | undefined) {
+  const url =
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    'https://dplomuzilxqhhjeyjxix.supabase.co';
+  return createClient<Database>(url, key || 'not-set', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    // Without a key every call returns an error instead of reaching the network
+    global: key ? {} : { fetch: () => Promise.reject(new Error('SUPABASE_SECRET_KEY is not set')) },
+  });
+}
+
+const serverKey = getServerKey();
+
+export const supabaseReady = Boolean(serverKey);
+// A local run without a key works from the JSON file alone. Vercel's disk is temporary, so there a
+// write that misses the database is lost and must be reported.
+export const databaseRequired = supabaseReady || Boolean(process.env.VERCEL);
+
+if (!supabaseReady) {
+  console.warn('[Supabase] SUPABASE_SECRET_KEY is not set: data is kept in the local JSON file only.');
+}
+
+export const supabase = createServerClient(serverKey);

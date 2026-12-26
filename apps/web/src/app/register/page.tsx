@@ -22,19 +22,15 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('http://localhost:4000/api/auth/register', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password, role, codeforcesHandle }),
       });
       const data = await res.json();
       if (res.ok) {
-        localStorage.setItem('token', data.token);
-        if (data.user.role === 'TEACHER') {
-          router.push('/');
-        } else {
-          router.push('/dashboard');
-        }
+        localStorage.setItem('cf_hub_token', data.token);
+        router.push('/');
       } else {
         setError(data.error || 'Registration failed');
       }

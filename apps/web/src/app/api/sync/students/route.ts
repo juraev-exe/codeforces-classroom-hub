@@ -9,11 +9,21 @@ export async function POST(req: Request) {
   if (authError) return authError;
 
   try {
+    await serverStore.syncFromSupabase();
     const students = serverStore.getStudents();
+    let syncedStudentsCount = 0;
     for (const s of students) {
-      await serverStore.syncStudent(s.id).catch(() => null);
+      const synced = await serverStore.syncStudent(s.id).catch((err) => {
+        console.warn(`[Sync] ${s.codeforcesHandle}:`, err?.message || err);
+        return null;
+      });
+      if (synced) syncedStudentsCount++;
     }
-    return NextResponse.json({ success: true, syncedStudentsCount: students.length });
+    return NextResponse.json({
+      success: syncedStudentsCount === students.length,
+      syncedStudentsCount,
+      totalStudents: students.length,
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    await serverStore.syncFromSupabase();
     const classes = serverStore.getClassrooms();
     return NextResponse.json(classes);
   } catch (err: any) {
