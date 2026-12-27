@@ -20,6 +20,18 @@ function publicSettings(settings: AppSettings) {
   };
 }
 
+// What pages need to render for visitors: branding and leaderboard display, nothing else
+function visitorSettings(settings: AppSettings) {
+  const {
+    academyName, academyTagline, academyLogoText, brandTheme, teacherName, teacherHandle, acmpId,
+    leaderboardRankingMetric, showUnratedInLeaderboard, minRatingFilter, densityMode,
+  } = settings;
+  return {
+    academyName, academyTagline, academyLogoText, brandTheme, teacherName, teacherHandle, acmpId,
+    leaderboardRankingMetric, showUnratedInLeaderboard, minRatingFilter, densityMode,
+  };
+}
+
 function publicHealth() {
   const { storagePath, ...health } = serverStore.getStorageHealth();
   return health;
@@ -27,7 +39,11 @@ function publicHealth() {
 
 export async function GET(req: Request) {
   const authError = requireAuth(req);
-  if (authError) return authError;
+  if (authError) {
+    // A rejected credential is an error; no credential at all is a visitor
+    if (req.headers.get('authorization')) return authError;
+    return NextResponse.json({ settings: visitorSettings(serverStore.getSettings()) });
+  }
 
   try {
     const rawSettings = serverStore.getSettings();

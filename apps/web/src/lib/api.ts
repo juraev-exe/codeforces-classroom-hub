@@ -63,5 +63,14 @@ export function getAuthHeaders(): Record<string, string> {
   }
 
   const token = localStorage.getItem('cf_hub_token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (!token) return {};
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload.exp > Date.now() / 1000) return { Authorization: `Bearer ${token}` };
+  } catch {
+    // not a sign-in token
+  }
+  // Expired: browse as a visitor again instead of getting errors on public pages
+  localStorage.removeItem('cf_hub_token');
+  return {};
 }

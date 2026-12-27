@@ -130,7 +130,7 @@ export default function TelegramBotPage() {
         );
         fetchWebhookInfo();
       } else {
-        triggerStatus('error', data.telegram?.description || 'Failed to link webhook with Telegram');
+        triggerStatus('error', data.error || data.telegram?.description || 'Failed to link webhook with Telegram');
       }
     } catch {
       triggerStatus('error', 'Error syncing webhook');

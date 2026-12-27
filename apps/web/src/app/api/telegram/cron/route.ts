@@ -1,22 +1,24 @@
 import { NextResponse } from 'next/server';
+import { requireAuth, secretsMatch } from '@/lib/auth';
 import { sendTelegramNotification, serverStore } from '@/lib/server-store';
 import { escapeHtml } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
 async function runAutomation(req: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    const authError = requireAuth(req);
+    if (authError) return authError;
+  } else if (!secretsMatch(req.headers.get('authorization'), `Bearer ${cronSecret}`)) {
+    return NextResponse.json({ error: 'Unauthorized cron trigger' }, { status: 401 });
+  }
+
   const prevHealth = (await serverStore.getBotState<any>('cron_health')) || {
     consecutiveFailures: 0,
   };
 
   try {
-    if (process.env.CRON_SECRET) {
-      const auth = req.headers.get('authorization');
-      if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
-        return NextResponse.json({ error: 'Unauthorized cron trigger' }, { status: 401 });
-      }
-    }
-
     await serverStore.syncFromSupabase();
 
     const safeRun = async <T>(name: string, fn: () => Promise<T>): Promise<T | { error: string }> => {
@@ -29,14 +31,13 @@ async function runAutomation(req: Request) {
       }
     };
 
-    const [contestAlerts, ratingDigests, potdPush, homeworkReminders, weeklyDigest] =
-      await Promise.all([
-        safeRun('contestAlerts', () => serverStore.checkContestAlerts()),
-        safeRun('ratingDigests', () => serverStore.checkPostContestDigests()),
-        safeRun('potdPush', () => serverStore.checkDailyPotdPush()),
-        safeRun('homeworkReminders', () => serverStore.checkHomeworkDeadlines()),
-        safeRun('weeklyDigest', () => serverStore.checkWeeklyCoachDigest()),
-      ]);
+    // One at a time: each task rewrites the shared sent_alerts list, so parallel runs lose entries
+    // and send duplicates. Digests go last because they re-sync every student.
+    const contestAlerts = await safeRun('contestAlerts', () => serverStore.checkContestAlerts());
+    const potdPush = await safeRun('potdPush', () => serverStore.checkDailyPotdPush());
+    const homeworkReminders = await safeRun('homeworkReminders', () => serverStore.checkHomeworkDeadlines());
+    const weeklyDigest = await safeRun('weeklyDigest', () => serverStore.checkWeeklyCoachDigest());
+    const ratingDigests = await safeRun('ratingDigests', () => serverStore.checkPostContestDigests());
 
     const taskErrors = [
       contestAlerts,

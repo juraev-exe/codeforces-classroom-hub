@@ -77,6 +77,7 @@ function JoinContent() {
       }
     }
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselectedClassId]);
 
   async function handleJoin(e: React.FormEvent) {

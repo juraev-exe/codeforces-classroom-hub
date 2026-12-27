@@ -7,7 +7,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const phase = searchParams.get('phase');
-    const limit = parseInt(searchParams.get('limit') || '40', 10);
+    const limit = Math.max(1, parseInt(searchParams.get('limit') || '40', 10) || 40);
 
     if (phase === 'BEFORE' || phase === 'upcoming') {
       const contests = await serverStore.getUpcomingContests();

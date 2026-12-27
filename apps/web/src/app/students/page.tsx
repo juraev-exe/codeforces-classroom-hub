@@ -24,7 +24,7 @@ import {
   Activity,
   LineChart as LineChartIcon,
 } from 'lucide-react';
-import { fetchApi } from '@/lib/api';
+import { fetchApi, getAuthHeaders } from '@/lib/api';
 import { getRankColor, getRankBadgeClass } from '@/lib/cf-utils';
 import {
   AppleGlassCard,
@@ -131,8 +131,14 @@ export default function StudentsPage() {
         setClassInput(classesData[0].id);
       }
 
-      // Self-healing vault sync
-      if (typeof window !== 'undefined' && Array.isArray(studentsData)) {
+      // Self-healing vault sync, for a signed-in teacher only: a visitor's browser must not re-enroll
+      // removed students. Skipped in demo mode, which would enroll demo students for real.
+      if (
+        typeof window !== 'undefined' &&
+        getAuthHeaders().Authorization &&
+        Array.isArray(studentsData) &&
+        !studentsData.some((s) => s.id.startsWith('demo-student-'))
+      ) {
         try {
           const vault: any[] = JSON.parse(localStorage.getItem('cf_roster_vault') || '[]');
           const vaultHandles = new Set(vault.map((v) => (v.handle || '').toLowerCase()));

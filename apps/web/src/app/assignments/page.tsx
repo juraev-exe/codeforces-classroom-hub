@@ -78,6 +78,7 @@ export default function AssignmentsPage() {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredAssignments = useMemo(() => {

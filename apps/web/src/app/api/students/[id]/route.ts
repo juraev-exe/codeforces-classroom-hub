@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { requireAuth, studentJson } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
@@ -14,7 +14,7 @@ export async function GET(
     if (!detail) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 });
     }
-    return NextResponse.json(detail);
+    return studentJson(req, detail);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

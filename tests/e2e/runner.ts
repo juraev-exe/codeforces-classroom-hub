@@ -36,13 +36,17 @@ interface CapturedTelegramCall {
 }
 
 const capturedTelegramCalls: CapturedTelegramCall[] = [];
+const capturedSupabaseCalls: { method: string; url: string; apikey: string | null }[] = [];
+let supabaseStudents: any[] = [];
+let supabaseRejectsWrites = false;
 const originalFetch = globalThis.fetch;
 
 function installOfflineNetworkMock() {
   process.env.TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || 'test-bot-token-000';
   process.env.TELEGRAM_ADMIN_IDS = '111222333';
   process.env.TEACHER_CF_HANDLE = 'AbubakrJ';
-  delete process.env.TELEGRAM_WEBHOOK_SECRET;
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'e2e_webhook_secret';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_e2e';
   delete process.env.GEMINI_API_KEY;
   delete process.env.GOOGLE_API_KEY;
   delete process.env.OPENAI_API_KEY;
@@ -88,6 +92,14 @@ function installOfflineNetworkMock() {
       );
     }
 
+    if (url.includes('codeforces.com/api/user.info')) {
+      const handle = new URL(url).searchParams.get('handles');
+      return new Response(JSON.stringify({ status: 'OK', result: handle === 'fresh_kid' ? [{ handle }] : [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     if (url.includes('codeforces.com/api/')) {
       return new Response(JSON.stringify({ status: 'OK', result: [] }), {
         status: 200,
@@ -97,6 +109,21 @@ function installOfflineNetworkMock() {
 
     // Mock Supabase REST calls offline so E2E never mutates or hangs on cloud DB
     if (url.includes('supabase.co')) {
+      const method = init?.method || 'GET';
+      const apikey = new Headers(init?.headers).get('apikey');
+      capturedSupabaseCalls.push({ method, url: decodeURIComponent(url), apikey });
+      if (supabaseRejectsWrites && method !== 'GET') {
+        return new Response(JSON.stringify({ code: '42501', message: 'permission denied for table students' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (method === 'GET' && url.includes('/students?')) {
+        return new Response(JSON.stringify(supabaseStudents), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(JSON.stringify([]), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -107,10 +134,15 @@ function installOfflineNetworkMock() {
   }) as typeof fetch;
 }
 
-function makeTelegramUpdate(text: string, overrides?: { fromId?: number; username?: string; firstName?: string }) {
+function makeTelegramUpdate(text: string, overrides?: { fromId?: number; username?: string; firstName?: string; secret?: string | null }) {
+  // undefined = the secret a real Telegram request would carry, null = no header at all
+  const secret = overrides?.secret === undefined ? process.env.TELEGRAM_WEBHOOK_SECRET : overrides.secret;
   return new Request('http://localhost:3000/api/telegram/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(secret ? { 'x-telegram-bot-api-secret-token': secret } : {}),
+    },
     body: JSON.stringify({
       update_id: Math.floor(Math.random() * 1000000),
       message: {
@@ -281,13 +313,15 @@ async function main() {
     assert.equal(coachPostJson.success, true);
     assert.ok(typeof coachPostJson.answer === 'string' && coachPostJson.answer.length > 20);
 
+    process.env.ADMIN_API_KEY = 'test-admin-key-0123456789';
     const aiRes = await postAiApi(
       new Request('http://localhost:3000/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.ADMIN_API_KEY}` },
         body: JSON.stringify({ question: 'Analyze weak topics' }),
       })
     );
+    delete process.env.ADMIN_API_KEY;
     assert.equal(aiRes.status, 200);
     const aiJson = await aiRes.json();
     assert.equal(aiJson.success, true);
@@ -548,6 +582,455 @@ async function main() {
     assert.equal(safeHtml.includes('<script>'), false);
     const safeMd = escapeMarkdown(xssStudent.codeforcesHandle);
     assert.equal(safeMd.includes('\\_\\_bad\\_handle'), true);
+  });
+
+  // =========================================================================
+  // REGRESSIONS
+  // =========================================================================
+  console.log('\n--- Regressions ---');
+
+  const { POST: postInquiry } = await import('../../apps/web/src/app/api/inquiry/route');
+  const { POST: postAssignment } = await import('../../apps/web/src/app/api/assignments/route');
+  const { getRankColor } = await import('../../apps/web/src/lib/cf-utils');
+  const row = (id: string, handle: string, rating: number, extra: any = {}) => ({
+    id,
+    name: handle,
+    codeforces_handle: handle,
+    class_id: 'class-algorithms-2026',
+    class_name: 'Algorithms',
+    active: true,
+    stats: { rating, maxRating: rating, solvedCount: 1, contestCount: 3 },
+    ...extra,
+  });
+  const hydrate = async (rows: any[]) => {
+    supabaseStudents = rows;
+    await serverStore.syncFromSupabase();
+  };
+
+  await runCase('Regression', 'Deleting a student never matches other handles by wildcard', async () => {
+    await hydrate([row('student-1', 'a_b', 1000), row('student-2', 'axb', 1300)]);
+    capturedSupabaseCalls.length = 0;
+    for (const bad of ['%', '*', '_']) assert.equal(await serverStore.deleteStudent(bad), false);
+    assert.equal(capturedSupabaseCalls.filter((c) => c.method === 'DELETE').length, 0);
+    assert.equal(await serverStore.deleteStudent('student-1'), true);
+    const del = capturedSupabaseCalls.filter((c) => c.method === 'DELETE');
+    assert.equal(del.length, 1);
+    assert.ok(del[0].url.includes('codeforces_handle=eq.a_b'), del[0].url);
+    assert.deepEqual(serverStore.getStudents().map((s) => s.codeforcesHandle), ['axb']);
+  });
+
+  await runCase('Regression', 'Demo mode restores the latest roster and is not overwritten by Supabase', async () => {
+    const backupFile = classroomDataFile.replace('.json', '.real_backup.json');
+    const previousBackup = fs.existsSync(backupFile) ? fs.readFileSync(backupFile, 'utf-8') : null;
+    try {
+      await hydrate([row('student-1', 'real_one', 1000)]);
+      fs.writeFileSync(backupFile, JSON.stringify({ classes: [], students: [] }), 'utf-8');
+      serverStore.loadDemoRoster();
+      await serverStore.syncFromSupabase();
+      assert.equal(serverStore.isDemoActive(), true, 'Supabase sync must not replace the demo roster');
+      capturedSupabaseCalls.length = 0;
+      await serverStore.deleteStudent('__SALAH__');
+      assert.equal(capturedSupabaseCalls.filter((c) => c.method === 'DELETE').length, 0);
+      serverStore.restoreRealRoster();
+      assert.deepEqual(serverStore.getStudents().map((s) => s.codeforcesHandle), ['real_one']);
+    } finally {
+      if (previousBackup !== null) fs.writeFileSync(backupFile, previousBackup, 'utf-8');
+      else fs.rmSync(backupFile, { force: true });
+    }
+  });
+
+  await runCase('Regression', 'A failed Codeforces sync is reported, not swallowed', async () => {
+    await hydrate([row('student-1', 'ghost', 1000)]);
+    await assert.rejects(serverStore.syncStudent('student-1'));
+  });
+
+  await runCase('Regression', 'Old POTD buttons do not reset a streak', async () => {
+    await hydrate([row('student-1', 'streaker', 1000, { potd_streak: 5, last_potd_date: '2026-03-10' })]);
+    assert.deepEqual(await serverStore.recordPotdSolve('student-1', '2026-03-08'), {
+      streak: 5,
+      alreadyCounted: true,
+    });
+    assert.equal((await serverStore.recordPotdSolve('student-1', '2026-03-11')).streak, 6);
+  });
+
+  await runCase('Regression', 'Leaderboard entries are complete and analytics median is correct', async () => {
+    const cp = (oldRating: number, newRating: number) => [{ contestId: 1, oldRating, newRating }];
+    await hydrate([
+      row('student-1', 'low', 1000, { contest_participations: cp(900, 1000) }),
+      row('student-2', 'high', 1300, { contest_participations: cp(1350, 1300) }),
+    ]);
+    const [top] = serverStore.getLeaderboard();
+    assert.equal(top.className, 'Algorithms');
+    assert.equal(top.contestCount, 3);
+    assert.equal(top.maxRating, 1300);
+    assert.equal(serverStore.getAnalytics().medianRating, 1150);
+    const dash = await serverStore.getTeacherDashboard();
+    assert.equal(dash.classSummary.mostImprovedStudents[0].handle, 'low');
+  });
+
+  await runCase('Regression', 'Assignments without valid problems are rejected and not stored', async () => {
+    const before = serverStore.getAssignments().length;
+    const input = { title: 'X', classId: 'class-algorithms-2026' };
+    await assert.rejects(serverStore.addAssignment({ ...input, problemInput: 'nonsense' }));
+    await assert.rejects(serverStore.addAssignment({ ...input, problemInput: '706B', dueDate: 'soon' }));
+    assert.equal(serverStore.getAssignments().length, before);
+  });
+
+  await runCase('Regression', 'Inquiry alerts are valid, escaped Telegram HTML', async () => {
+    capturedTelegramCalls.length = 0;
+    await postInquiry(
+      new Request('http://localhost:3000/api/inquiry', {
+        method: 'POST',
+        body: JSON.stringify({ contactName: '<b>Eve', emailOrTelegram: 'a_b@x.com' }),
+      })
+    );
+    const text = capturedTelegramCalls.find((c) => c.method === 'sendMessage')?.payload?.text || '';
+    assert.ok(text.includes('&lt;b&gt;Eve') && text.includes('<b>Contact Person:</b>'), text);
+  });
+
+  await runCase('Regression', 'Candidate master is not coloured as master', () => {
+    assert.ok(getRankColor('candidate master').includes('violet'));
+    assert.ok(getRankColor('international master').includes('amber'));
+  });
+
+  // =========================================================================
+  // SECURITY
+  // =========================================================================
+  console.log('\n--- Security ---');
+
+  const settingsRoute = await import('../../apps/web/src/app/api/settings/route');
+  const studentsRoute = await import('../../apps/web/src/app/api/students/route');
+  const studentDetailRoute = await import('../../apps/web/src/app/api/students/detail/route');
+  const webhookRoute = await import('../../apps/web/src/app/api/telegram/webhook/route');
+  const cronRoute = await import('../../apps/web/src/app/api/telegram/cron/route');
+
+  const ADMIN = 'test-admin-key-0123456789';
+  const BASE = 'http://localhost:3000';
+  const asAdmin = { Authorization: `Bearer ${ADMIN}` };
+  const AUTH_VARS = ['REQUIRE_AUTH', 'ADMIN_API_KEY', 'JWT_SECRET', 'CRON_SECRET', 'TELEGRAM_WEBHOOK_SECRET', 'VERCEL'];
+  const withEnv = async (env: Record<string, string>, fn: () => Promise<void>) => {
+    const saved = AUTH_VARS.map((k) => [k, process.env[k]] as const);
+    for (const k of AUTH_VARS) delete process.env[k];
+    Object.assign(process.env, env);
+    try {
+      await fn();
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+  const writeStatus = async (headers: Record<string, string> = {}) =>
+    (await postAssignment(new Request(`${BASE}/api/assignments`, { method: 'POST', headers, body: '{}' }))).status;
+
+  await runCase('Security', 'Writes are closed by default', async () => {
+    await withEnv({}, async () => assert.equal(await writeStatus(), 503));
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      assert.equal(await writeStatus(), 401);
+      assert.equal(await writeStatus({ Authorization: 'Bearer wrong' }), 401);
+      assert.equal(await writeStatus(asAdmin), 400, 'the admin key must get past auth to validation');
+    });
+  });
+
+  await runCase('Security', 'REQUIRE_AUTH=false opens a local run but never Vercel', async () => {
+    await withEnv({ REQUIRE_AUTH: 'false' }, async () => assert.equal(await writeStatus(), 400));
+    await withEnv({ REQUIRE_AUTH: 'false', VERCEL: '1' }, async () => assert.equal(await writeStatus(), 503));
+  });
+
+  await runCase('Security', 'A short admin key is refused', async () => {
+    await withEnv({ ADMIN_API_KEY: '2026' }, async () =>
+      assert.equal(await writeStatus({ Authorization: 'Bearer 2026' }), 503)
+    );
+  });
+
+  await runCase('Security', 'Visitors get branding only from settings', async () => {
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      const get = (headers = {}) => settingsRoute.GET(new Request(`${BASE}/api/settings`, { headers }));
+      const visitor = await (await get()).json();
+      assert.equal(typeof visitor.settings.teacherName, 'string');
+      for (const k of ['cfApiKey', 'telegramAdminIds', 'telegramBotToken']) assert.equal(k in visitor.settings, false, k);
+      assert.equal(visitor.health, undefined);
+      assert.equal((await get({ Authorization: 'Bearer wrong' })).status, 401);
+      assert.ok('telegramAdminIds' in (await (await get(asAdmin)).json()).settings);
+    });
+  });
+
+  await runCase('Security', 'Private student fields are only shown to the teacher', async () => {
+    await hydrate([row('student-1', 'kid', 1000, { age: 12, telegram_chat_id: '555', telegram_username: 'kid_tg' })]);
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      const read = async (headers = {}) => [
+        (await (await studentsRoute.GET(new Request(`${BASE}/api/students`, { headers }))).json())[0],
+        (await (await studentDetailRoute.GET(new Request(`${BASE}/api/students/detail?id=student-1`, { headers }))).json()).student,
+      ];
+      for (const s of await read()) {
+        assert.equal(s.codeforcesHandle, 'kid');
+        for (const k of ['age', 'telegramChatId', 'telegramUsername']) assert.equal(k in s, false, k);
+      }
+      for (const s of await read(asAdmin)) assert.equal(s.telegramUsername, 'kid_tg');
+    });
+  });
+
+  await runCase('Security', 'Public join cannot claim a Telegram identity', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const realAdd = serverStore.addStudent;
+    let received: any;
+    serverStore.addStudent = (async (d: any) => ((received = d), { id: 'x', ...d })) as any;
+    try {
+      await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        const res = await studentsRoute.POST(
+          new Request(`${BASE}/api/students`, {
+            method: 'POST',
+            body: JSON.stringify({ name: 'New', codeforcesHandle: 'newbie', classId: 'c', telegramChatId: '1', telegramUsername: 'victim' }),
+          })
+        );
+        assert.equal(res.status, 201);
+        assert.equal(received.telegramChatId, undefined);
+        assert.equal(received.telegramUsername, undefined);
+      });
+    } finally {
+      serverStore.addStudent = realAdd;
+    }
+  });
+
+  await runCase('Security', 'Forged Telegram updates cannot delete students', async () => {
+    await hydrate([row('student-1', 'victim', 1000)]);
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      const forged = await webhookRoute.POST(makeTelegramUpdate('/delete victim', { secret: null }));
+      assert.equal(forged.status, 401);
+      assert.equal(serverStore.getStudents().length, 1);
+    });
+  });
+
+  await runCase('Security', 'The secret registered with Telegram is the one the webhook accepts', async () => {
+    for (const env of [{}, { TELEGRAM_WEBHOOK_SECRET: 'custom_secret_value' }]) {
+      await withEnv({ ADMIN_API_KEY: ADMIN, ...env }, async () => {
+        capturedTelegramCalls.length = 0;
+        await webhookRoute.GET(new Request(`${BASE}/api/telegram/webhook?action=set`, { headers: asAdmin }));
+        const secret = capturedTelegramCalls.find((c) => c.method === 'setWebhook')?.payload?.secret_token;
+        assert.match(String(secret), /^[A-Za-z0-9_-]{16,256}$/);
+        assert.equal((await webhookRoute.POST(makeTelegramUpdate('/help', { secret }))).status, 200);
+        assert.equal((await webhookRoute.POST(makeTelegramUpdate('/help', { secret: 'nope' }))).status, 401);
+      });
+    }
+  });
+
+  await runCase('Security', 'The scheduled job needs its secret', async () => {
+    const run = (headers = {}) => cronRoute.GET(new Request(`${BASE}/api/telegram/cron`, { headers }));
+    await withEnv({}, async () => assert.equal((await run()).status, 503));
+    await withEnv({ CRON_SECRET: 'cron-secret-0123456789' }, async () => assert.equal((await run()).status, 401));
+  });
+
+  // Runs fn with a paid AI key set, and returns how many times the paid AI was called
+  const countPaidAiCalls = async (fn: () => Promise<void>) => {
+    let calls = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: any, init?: any) => {
+      if (!String(input).includes('generativelanguage.googleapis.com')) return realFetch(input, init);
+      calls++;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'paid answer' }] } }] }));
+    }) as typeof fetch;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    try {
+      await fn();
+    } finally {
+      delete process.env.GEMINI_API_KEY;
+      globalThis.fetch = realFetch;
+    }
+    return calls;
+  };
+  const askAi = (body: object, headers: Record<string, string> = {}) =>
+    postAiApi(new Request(`${BASE}/api/ai`, { method: 'POST', headers, body: JSON.stringify(body) }));
+  const askCoach = (body: object, headers: Record<string, string> = {}) =>
+    postCoachApi(new Request(`${BASE}/api/ai/coach`, { method: 'POST', headers, body: JSON.stringify(body) }));
+  const readCoach = (query: string, headers: Record<string, string> = {}) =>
+    getCoachApi(new Request(`${BASE}/api/ai/coach${query}`, { headers }));
+
+  await runCase('Security', 'Visitors cannot spend the paid AI credit', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(async () => {
+      for (const [env, status] of [[{}, 503], [{ ADMIN_API_KEY: ADMIN }, 401]] as const) {
+        await withEnv(env, async () => {
+          assert.equal((await askAi({ question: 'hi' })).status, status);
+          assert.equal((await askCoach({ question: 'hi' })).status, status, 'the paid AI is the default');
+          assert.equal((await askCoach({ studentId: 'student-1', useLLM: true })).status, status);
+          assert.equal((await readCoach('?useLLM=true')).status, status);
+          assert.equal((await readCoach('?studentId=student-1&useLLM=true')).status, status);
+        });
+      }
+    });
+    assert.equal(calls, 0);
+  });
+
+  await runCase('Security', 'The teacher can use the paid AI', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(() =>
+      withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        assert.equal((await (await askAi({ question: 'hi' }, asAdmin)).json()).analysis, 'paid answer');
+        assert.equal((await (await askCoach({ studentId: 'student-1' }, asAdmin)).json()).answer, 'paid answer');
+        assert.equal((await readCoach('?useLLM=true', asAdmin)).status, 200);
+      })
+    );
+    assert.equal(calls, 3);
+  });
+
+  await runCase('Security', 'Visitors still get the free built-in diagnostics', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const calls = await countPaidAiCalls(() =>
+      withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        assert.equal((await readCoach('?studentId=student-1')).status, 200);
+        assert.equal((await askCoach({ question: 'hi', useLLM: false })).status, 200);
+      })
+    );
+    assert.equal(calls, 0);
+  });
+
+  const signIn = async (key: string) => {
+    const route = await import('../../apps/web/src/app/api/auth/session/route');
+    return route.POST(new Request(`${BASE}/api/auth/session`, { method: 'POST', body: JSON.stringify({ key }) }));
+  };
+
+  await runCase('Security', 'The teacher key is swapped for a sign-in that expires', async () => {
+    await withEnv({}, async () => assert.equal((await signIn(ADMIN)).status, 503));
+    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+      assert.equal((await signIn('wrong')).status, 401);
+      const { token } = await (await signIn(ADMIN)).json();
+      assert.ok(!token.includes(ADMIN));
+      const auth = { Authorization: `Bearer ${token}` };
+      assert.equal(await writeStatus(auth), 400, 'the sign-in must get past auth to validation');
+      const [head, body, sig] = token.split('.');
+      const forged = Buffer.from(JSON.stringify({ id: 'x', role: 'teacher', exp: 9999999999 })).toString('base64url');
+      assert.equal(await writeStatus({ Authorization: `Bearer ${head}.${forged}.${sig}` }), 401);
+
+      const realNow = Date.now;
+      const at = (hours: number) => { Date.now = () => realNow() + hours * 3600 * 1000; };
+      try {
+        at(11);
+        assert.equal(await writeStatus(auth), 400);
+        at(13);
+        assert.equal(await writeStatus(auth), 401);
+      } finally {
+        Date.now = realNow;
+      }
+      process.env.ADMIN_API_KEY = 'another-admin-key-0123456789';
+      assert.equal(await writeStatus(auth), 401, 'changing the key must cancel old sign-ins');
+    });
+  });
+
+  await runCase('Security', 'The browser drops expired sign-ins and raw keys', async () => {
+    const { getAuthHeaders } = await import('../../apps/web/src/lib/api');
+    const store = new Map<string, string>();
+    const g = globalThis as any;
+    const saved = [g.window, Object.getOwnPropertyDescriptor(g, 'localStorage')] as const;
+    g.window = {};
+    Object.defineProperty(g, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        removeItem: (k: string) => store.delete(k),
+      },
+    });
+    const jwt = (exp: number) => `h.${Buffer.from(JSON.stringify({ exp, name: 'Ünal' })).toString('base64url')}.s`;
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      store.set('cf_hub_token', jwt(now + 60));
+      assert.equal(getAuthHeaders().Authorization, `Bearer ${jwt(now + 60)}`);
+      for (const bad of [jwt(now - 60), ADMIN, 'a.b.c']) {
+        store.set('cf_hub_token', bad);
+        assert.deepEqual(getAuthHeaders(), {});
+        assert.equal(store.has('cf_hub_token'), false);
+      }
+    } finally {
+      if (saved[0] === undefined) delete g.window;
+      else g.window = saved[0];
+      if (saved[1]) Object.defineProperty(g, 'localStorage', saved[1]);
+      else delete g.localStorage;
+    }
+  });
+
+  await runCase('Security', 'The hourly limit counts exactly and is shared between servers', async () => {
+    const { getBotState, setBotState } = serverStore;
+    let db: any = null;
+    const wait = () => new Promise((r) => setTimeout(r, Math.random() * 5));
+    serverStore.getBotState = (async () => (await wait(), db)) as any;
+    serverStore.setBotState = (async (_k: string, v: any) => { await wait(); db = v; }) as any;
+    const hit = () => serverStore.checkAndIncrementRateLimit('e2e', 40);
+    try {
+      const class30 = await Promise.all(Array.from({ length: 30 }, hit));
+      assert.ok(class30.every((r) => r.allowed), 'a class joining at once must all get in');
+      assert.equal((await hit()).remaining, 9);
+      db = { ...db, count: db.count + 5 }; // another server let five more in
+      assert.equal((await hit()).remaining, 3);
+      for (let i = 0; i < 3; i++) assert.equal((await hit()).allowed, true);
+      assert.equal((await hit()).allowed, false);
+    } finally {
+      Object.assign(serverStore, { getBotState, setBotState });
+    }
+  });
+
+  await runCase('Security', 'Public sign-ups are limited but the teacher is not', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    const realAdd = serverStore.addStudent;
+    let added = 0;
+    serverStore.addStudent = (async (d: any) => (added++, { id: 'x', ...d })) as any;
+    const join = async (ip: string, headers = {}) =>
+      (await studentsRoute.POST(
+        new Request(`${BASE}/api/students`, {
+          method: 'POST',
+          headers: { 'x-real-ip': ip, ...headers },
+          body: JSON.stringify({ name: 'New', codeforcesHandle: 'newbie', classId: 'c' }),
+        })
+      )).status;
+    try {
+      await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
+        const burst = await Promise.all(Array.from({ length: 45 }, () => join('10.0.0.1')));
+        assert.equal(burst.filter((s) => s === 201).length, 40, 'a whole class can join, a script cannot');
+        assert.equal(burst.filter((s) => s === 429).length, 5);
+        assert.equal(added, 40);
+        assert.equal(await join('10.0.0.2'), 201, 'another connection is not affected');
+        assert.equal(await join('10.0.0.1', asAdmin), 201);
+
+        await hydrate(Array.from({ length: 500 }, (_, i) => row(`student-${i}`, `h_${i}`, 1000)));
+        assert.equal(await join('10.0.0.3'), 403);
+        assert.equal(await join('10.0.0.3', asAdmin), 201);
+      });
+    } finally {
+      serverStore.addStudent = realAdd;
+    }
+  });
+
+  const supabaseLib = await import('../../apps/web/src/lib/supabase');
+
+  await runCase('Security', 'The database is only reached with the server key', async () => {
+    capturedSupabaseCalls.length = 0;
+    await hydrate([row('student-1', 'someone', 1000)]);
+    assert.ok(capturedSupabaseCalls.length > 0);
+    for (const c of capturedSupabaseCalls) assert.equal(c.apikey, 'sb_secret_e2e');
+  });
+
+  await runCase('Security', 'A public Supabase key is never used', async () => {
+    const pub = { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_x', SUPABASE_ANON_KEY: 'sb_publishable_x' };
+    assert.equal(supabaseLib.getServerKey(pub), undefined);
+    assert.equal(supabaseLib.getServerKey({ SUPABASE_SECRET_KEY: 'sb_publishable_x' }), undefined);
+    assert.equal(supabaseLib.getServerKey({ SUPABASE_SERVICE_ROLE_KEY: 'legacy' }), 'legacy');
+    capturedSupabaseCalls.length = 0;
+    const { error } = await supabaseLib.createServerClient(undefined).from('students').select('*');
+    assert.match(String(error?.message), /SUPABASE_SECRET_KEY/);
+    assert.equal(capturedSupabaseCalls.length, 0, 'without a server key nothing may be sent');
+  });
+
+  await runCase('Security', 'Joining fails loudly when the database refuses the save', async () => {
+    await hydrate([row('student-1', 'someone', 1000)]);
+    supabaseRejectsWrites = true;
+    try {
+      const join = () => serverStore.addStudent({ name: 'Fresh', codeforcesHandle: 'fresh_kid', classId: 'c' });
+      await assert.rejects(join, /could not be saved/i);
+      assert.deepEqual(serverStore.getStudents().map((s) => s.codeforcesHandle), ['someone']);
+      supabaseRejectsWrites = false;
+      assert.equal((await join()).codeforcesHandle, 'fresh_kid');
+    } finally {
+      supabaseRejectsWrites = false;
+    }
   });
 
   globalThis.fetch = originalFetch;

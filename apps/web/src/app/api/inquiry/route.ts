@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sendTelegramNotification } from '@/lib/server-store';
+import { escapeHtml } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,15 +39,15 @@ export async function POST(req: Request) {
     // Dispatch instant high-priority billing & pilot notification to Coach Abubakr via Telegram
     try {
       const tgMessage =
-        `💼 *New Commercial SaaS Pilot & Billing Inquiry!* 🚀\n\n` +
-        `🏫 *Academy / School:* ${cleanAcademy}\n` +
-        `👤 *Contact Person:* ${cleanContact}\n` +
-        `📬 *Email / Telegram:* \`${cleanHandle}\`\n` +
-        `👥 *Expected Cohort:* ${cleanCount}\n` +
-        `📦 *Selected Tier:* *${cleanTier}* (${cleanCycle})\n` +
-        `💳 *Preferred Payment:* *${cleanPayment}* [${cleanCurrency}]\n` +
-        `📝 *Notes / Custom Goals:* _${cleanNotes}_\n\n` +
-        `⏰ *Received:* ${new Date().toLocaleString()}`;
+        `💼 <b>New Commercial SaaS Pilot &amp; Billing Inquiry!</b> 🚀\n\n` +
+        `🏫 <b>Academy / School:</b> ${escapeHtml(cleanAcademy)}\n` +
+        `👤 <b>Contact Person:</b> ${escapeHtml(cleanContact)}\n` +
+        `📬 <b>Email / Telegram:</b> <code>${escapeHtml(cleanHandle)}</code>\n` +
+        `👥 <b>Expected Cohort:</b> ${escapeHtml(cleanCount)}\n` +
+        `📦 <b>Selected Tier:</b> ${escapeHtml(cleanTier)} (${escapeHtml(cleanCycle)})\n` +
+        `💳 <b>Preferred Payment:</b> ${escapeHtml(cleanPayment)} [${escapeHtml(cleanCurrency)}]\n` +
+        `📝 <b>Notes / Custom Goals:</b> <i>${escapeHtml(cleanNotes)}</i>\n\n` +
+        `⏰ <b>Received:</b> ${escapeHtml(new Date().toISOString())}`;
 
       await sendTelegramNotification(tgMessage);
     } catch (tgErr) {

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { getClientId, requireAuth, studentJson } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
+
+// A whole class often shares one school connection, so this must stay above a class size
+const PUBLIC_JOINS_PER_HOUR = 40;
+const PUBLIC_ROSTER_LIMIT = 500;
 
 export async function GET(req: Request) {
   try {
@@ -11,15 +15,15 @@ export async function GET(req: Request) {
     const search = searchParams.get('search') || undefined;
     await serverStore.syncFromSupabase();
     const students = serverStore.getStudents(classId, search);
-    return NextResponse.json(students);
+    return studentJson(req, students);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
-  const authError = requireAuth(req);
-  if (authError) return authError;
+  // Public on purpose: the /join page enrolls students. Only the teacher may attach a Telegram identity.
+  const isTeacher = !requireAuth(req);
 
   try {
     const body = await req.json();
@@ -61,16 +65,30 @@ export async function POST(req: Request) {
       ? String(telegramUsername).trim().replace(/^@/, '').slice(0, 50)
       : undefined;
 
+    if (!isTeacher) {
+      const limit = await serverStore.checkAndIncrementRateLimit(`join:${getClientId(req)}`, PUBLIC_JOINS_PER_HOUR);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many sign-ups from this connection. Please try again in an hour.' },
+          { status: 429 }
+        );
+      }
+    }
+
+    await serverStore.syncFromSupabase();
+    if (!isTeacher && serverStore.getStudents().length >= PUBLIC_ROSTER_LIMIT) {
+      return NextResponse.json({ error: 'Sign-ups are full. Please ask your teacher to add you.' }, { status: 403 });
+    }
     const student = await serverStore.addStudent({
       name: trimmedName,
       codeforcesHandle: cleanHandle,
       classId: cleanClassId,
       group: cleanGroup,
       age: parsedAge,
-      telegramChatId: telegramChatId ? String(telegramChatId).trim() : undefined,
-      telegramUsername: cleanTelegramUsername,
+      telegramChatId: isTeacher && telegramChatId ? String(telegramChatId).trim() : undefined,
+      telegramUsername: isTeacher ? cleanTelegramUsername : undefined,
     });
-    return NextResponse.json(student, { status: 201 });
+    return studentJson(req, student, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }

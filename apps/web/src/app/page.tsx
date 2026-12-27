@@ -176,15 +176,17 @@ export default function DashboardPage() {
     try {
       setSyncing(true);
       setSyncMsg(null);
-      await Promise.all([
-        fetchApi<{ syncedStudentsCount: number }>('/api/sync/students', { method: 'POST' }).catch(
-          () => ({ syncedStudentsCount: 1 })
-        ),
-        fetchApi<{ count: number }>('/api/sync/contests', { method: 'POST' }).catch(() => ({
-          count: 5,
-        })),
+      const [res] = await Promise.all([
+        fetchApi<{ syncedStudentsCount: number; totalStudents?: number }>('/api/sync/students', {
+          method: 'POST',
+        }),
+        fetchApi('/api/sync/contests', { method: 'POST' }),
       ]);
-      setSyncMsg('Synchronized classroom telemetry with Codeforces.');
+      setSyncMsg(
+        `Synchronized ${res.syncedStudentsCount}${
+          res.totalStudents !== undefined ? ` of ${res.totalStudents}` : ''
+        } students with Codeforces.`
+      );
       await loadDashboard();
       setTimeout(() => setSyncMsg(null), 5000);
     } catch (err: any) {
@@ -1156,7 +1158,7 @@ export default function DashboardPage() {
                     const isCopied = copiedProblemKey === problemCode;
 
                     return (
-                      <AppleTableRow key={sub.id} layoutAnimation>
+                      <AppleTableRow key={`${sub.studentId}-${sub.id}`} layoutAnimation>
                         <td className="py-3.5 px-4">
                           <Link
                             href={`/students/${sub.studentId}`}

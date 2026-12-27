@@ -1,7 +1,7 @@
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
-import { supabase } from './supabase';
+import { databaseRequired, supabase, supabaseReady } from './supabase';
 import {
   escapeHtml,
   getDailyPotd,
@@ -27,6 +27,7 @@ import type {
   CFRatingChange,
   SubmissionRecord,
   ContestParticipationRecord,
+  LeaderboardEntry,
 } from '@cf-hub/types';
 
 export type { AppSettings, BrandTheme, LeaderboardMetric, DensityMode, PotdTarget };
@@ -309,6 +310,8 @@ export interface BotConfig {
 let memoryStore = loadStore();
 let supabaseHydrated = false;
 let cachedBotConfig: BotConfig | null = null;
+// synced: the database count already included in own + others
+const rateLimits = new Map<string, { own: number; others: number; synced: number; resetAt: number }>();
 
 export async function sendTelegramNotification(
   text: string,
@@ -388,6 +391,24 @@ export async function fetchCF<T>(endpoint: string, params: Record<string, string
   return json.result as T;
 }
 
+function mapSubmission(s: any) {
+  return {
+    id: String(s.id),
+    problemId: `${s.problem?.contestId}${s.problem?.index}`,
+    problemName: s.problem?.name || 'Problem',
+    contestId: s.problem?.contestId,
+    index: s.problem?.index,
+    rating: s.problem?.rating,
+    tags: s.problem?.tags ? JSON.stringify(s.problem.tags) : '[]',
+    verdict: s.verdict,
+    language: s.programmingLanguage,
+    passedTestCount: s.passedTestCount,
+    timeConsumedMillis: s.timeConsumedMillis,
+    memoryConsumedBytes: s.memoryConsumedBytes,
+    submittedAt: new Date((s.creationTimeSeconds || 0) * 1000).toISOString(),
+  };
+}
+
 export const serverStore = {
   async getBotState<T = any>(key: string): Promise<T | null> {
     try {
@@ -436,13 +457,15 @@ export const serverStore = {
 
   async getBotConfig(): Promise<BotConfig> {
     const remote = await this.getBotState<Partial<BotConfig>>('bot_config');
+    // null can also mean a failed read; keep the last known config so a later save can't wipe it
+    if (!remote && cachedBotConfig) return cachedBotConfig;
     const merged: BotConfig = {
       adminIds: Array.isArray(remote?.adminIds) ? remote!.adminIds.map(String) : [],
       groupIds: Array.isArray(remote?.groupIds) ? remote!.groupIds.map(String) : [],
       assignments: Array.isArray(remote?.assignments) ? remote!.assignments : undefined,
     };
     cachedBotConfig = merged;
-    if (merged.assignments && merged.assignments.length > 0) {
+    if (merged.assignments) {
       memoryStore.assignments = merged.assignments;
     }
     return merged;
@@ -485,24 +508,36 @@ export const serverStore = {
     await this.setBotState('sent_alerts', capped);
   },
 
-  async checkAndIncrementAiRateLimit(
-    userId: string,
-    limitPerHour: number = 10
+  async checkAndIncrementRateLimit(
+    id: string,
+    limitPerHour: number
   ): Promise<{ allowed: boolean; remaining: number }> {
-    const key = `ratelimit:${userId}`;
+    const key = `ratelimit:${id}`;
     const now = Date.now();
-    const windowMs = 3600 * 1000;
-    const current = await this.getBotState<{ count: number; resetAt: number }>(key);
-    if (!current || typeof current.resetAt !== 'number' || now > current.resetAt) {
-      await this.setBotState(key, { count: 1, resetAt: now + windowMs });
-      return { allowed: true, remaining: Math.max(0, limitPerHour - 1) };
+    if (rateLimits.size > 1000) {
+      rateLimits.forEach((v, k) => { if (now > v.resetAt) rateLimits.delete(k); });
     }
-    if (current.count >= limitPerHour) {
-      return { allowed: false, remaining: 0 };
+
+    // Each request takes its place in memory before any await, so parallel requests can't all slip
+    // through. The database adds what other server instances have let in.
+    let entry = rateLimits.get(key);
+    if (!entry || now > entry.resetAt) {
+      entry = { own: 0, others: 0, synced: 0, resetAt: now + 3600 * 1000 };
+      rateLimits.set(key, entry);
     }
-    const nextCount = current.count + 1;
-    await this.setBotState(key, { count: nextCount, resetAt: current.resetAt });
-    return { allowed: true, remaining: Math.max(0, limitPerHour - nextCount) };
+    const place = ++entry.own;
+    if (place + entry.others > limitPerHour) return { allowed: false, remaining: 0 };
+
+    const remote = await this.getBotState<{ count: number; resetAt: number }>(key);
+    if (remote && typeof remote.resetAt === 'number' && now <= remote.resetAt) {
+      entry.others += Math.max(0, remote.count - entry.synced);
+      entry.resetAt = remote.resetAt;
+    }
+    const total = entry.own + entry.others;
+    entry.synced = total;
+    if (place + entry.others > limitPerHour) return { allowed: false, remaining: 0 };
+    await this.setBotState(key, { count: total, resetAt: entry.resetAt });
+    return { allowed: true, remaining: limitPerHour - place - entry.others };
   },
 
   async getRegistrationSessionAsync(chatId: string | number): Promise<RegistrationSession | null> {
@@ -569,7 +604,8 @@ export const serverStore = {
     const student = memoryStore.students.find((s) => s.id === studentId);
     if (!student) return { streak: 1, alreadyCounted: false };
 
-    if (student.lastPotdDate === dateStr) {
+    // An older POTD button must not reset the streak or move the date backwards (ISO dates sort as text)
+    if (student.lastPotdDate && student.lastPotdDate >= dateStr) {
       return { streak: student.potdStreak || 1, alreadyCounted: true };
     }
 
@@ -601,6 +637,7 @@ export const serverStore = {
   },
 
   async syncFromSupabase(): Promise<void> {
+    if (this.isDemoActive()) return;
     try {
       const { data, error } = await supabase.from('students').select('*');
       if (error) {
@@ -955,20 +992,7 @@ export const serverStore = {
           lastOnlineTimeSeconds: cfUser.lastOnlineTimeSeconds || 0,
         lastSyncedAt: new Date().toISOString(),
       },
-      submissions: submissions.slice(0, 50).map((s) => ({
-        id: String(s.id),
-        problemId: `${s.problem?.contestId}${s.problem?.index}`,
-        problemName: s.problem?.name || 'Problem',
-        contestId: s.problem?.contestId,
-        index: s.problem?.index,
-        rating: s.problem?.rating,
-        tags: s.problem?.tags ? JSON.stringify(s.problem.tags) : '[]',
-        verdict: s.verdict,
-        passededTestCount: s.passedTestCount,
-        timeConsumedMillis: s.timeConsumedMillis,
-        memoryConsumedBytes: s.memoryConsumedBytes,
-        submittedAt: new Date((s.creationTimeSeconds || 0) * 1000).toISOString(),
-      })),
+      submissions: submissions.slice(0, 50).map(mapSubmission),
       contestParticipations: ratingChanges.map((r) => ({
         id: `cp-${r.contestId}-${newStudentId}`,
         contestId: r.contestId,
@@ -983,10 +1007,10 @@ export const serverStore = {
       })),
     };
 
-    memoryStore.students.push(newStudent);
-    saveStore(memoryStore);
-
-    // Persist permanently to Supabase cloud
+    // Persist permanently to Supabase cloud. Insert, not upsert: a row this instance doesn't know
+    // about must not lose its Telegram link and streak.
+    let alreadyEnrolled = false;
+    let saved = false;
     try {
       const supaPayload: any = {
         id: newStudent.id,
@@ -1013,15 +1037,24 @@ export const serverStore = {
       if (newStudent.telegramUsername) {
         supaPayload.telegram_username = newStudent.telegramUsername.replace(/^@/, '');
       }
-      const { error: supaUpsertErr } = await supabase
-        .from('students')
-        .upsert(supaPayload, { onConflict: 'codeforces_handle' });
-      if (supaUpsertErr) {
-        console.error('[Supabase Upsert] Error:', supaUpsertErr.message);
+      const { error: insertErr } = await supabase.from('students').insert(supaPayload);
+      saved = !insertErr;
+      if (insertErr) {
+        console.error('[Supabase Insert] Error:', insertErr.message);
+        alreadyEnrolled = insertErr.code === '23505';
       }
     } catch (supaErr) {
-      console.warn('[Supabase Upsert] Warning:', supaErr);
+      console.warn('[Supabase Insert] Warning:', supaErr);
     }
+    if (alreadyEnrolled) {
+      throw new Error(`Student with handle "${handle}" is already enrolled.`);
+    }
+    if (!saved && databaseRequired) {
+      throw new Error('The student could not be saved. Please try again later.');
+    }
+
+    memoryStore.students.push(newStudent);
+    saveStore(memoryStore);
 
     return newStudent;
   },
@@ -1031,35 +1064,20 @@ export const serverStore = {
     const existing = memoryStore.students.find(
       (s) => s.id.toLowerCase() === target || s.codeforcesHandle.toLowerCase() === target
     );
-    const handle = existing ? existing.codeforcesHandle.toLowerCase() : target;
+    if (!existing) return false;
 
-    // Remove permanently from Supabase cloud database
-    let supabaseDeleted = false;
-    try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrHandle);
-      let query = supabase.from('students').delete();
-      if (isUuid) {
-        query = query.or(`codeforces_handle.ilike.${handle},id.eq.${idOrHandle}`);
-      } else {
-        query = query.ilike('codeforces_handle', handle);
-      }
-      const { data, error } = await query.select();
-      if (!error && data && data.length > 0) {
-        supabaseDeleted = true;
-      }
-    } catch (err) {
-      console.warn('[Supabase Delete] Warning:', err);
+    // Exact match only: ilike would treat "_", "%" and "*" in a handle as wildcards
+    if (databaseRequired && !existing.id.startsWith('demo-student-')) {
+      const { error } = await supabase
+        .from('students')
+        .delete()
+        .eq('codeforces_handle', existing.codeforcesHandle);
+      if (error) throw new Error(`Could not delete student: ${error.message}`);
     }
 
-    // Also remove from in-memory cache and local file
-    const initialLen = memoryStore.students.length;
-    memoryStore.students = memoryStore.students.filter(
-      (s) => s.id.toLowerCase() !== target && s.codeforcesHandle.toLowerCase() !== target
-    );
-    const memoryDeleted = memoryStore.students.length < initialLen;
+    memoryStore.students = memoryStore.students.filter((s) => s.id !== existing.id);
     saveStore(memoryStore);
-
-    return supabaseDeleted || memoryDeleted;
+    return true;
   },
 
   getRegistrationSession(chatId: string | number): RegistrationSession | null {
@@ -1152,6 +1170,8 @@ export const serverStore = {
     problemInput: string;
     dueDate?: string;
   }): Promise<AssignmentWithProgress> {
+    // Load the saved list first, or a cold instance would overwrite it with the defaults
+    await this.getBotConfig();
     if (!memoryStore.assignments) {
       memoryStore.assignments = [...DEFAULT_ASSIGNMENTS];
     }
@@ -1196,6 +1216,14 @@ export const serverStore = {
       }
     }
 
+    if (problems.length === 0) {
+      throw new Error('No valid Codeforces problem IDs or links found. Use a format like 706B 455A.');
+    }
+    const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 7 * 24 * 3600 * 1000);
+    if (Number.isNaN(dueDate.getTime())) {
+      throw new Error('Invalid due date.');
+    }
+
     const newAssignment: Assignment = {
       id: `assign-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       title: data.title.trim(),
@@ -1203,7 +1231,7 @@ export const serverStore = {
       classId: data.classId,
       className,
       problems,
-      dueDate: data.dueDate || new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+      dueDate: dueDate.toISOString(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -1216,113 +1244,83 @@ export const serverStore = {
     return withProgress || { ...newAssignment, studentProgress: [], completionRate: 0 };
   },
 
-  deleteAssignment(id: string): boolean {
+  async deleteAssignment(id: string): Promise<boolean> {
+    await this.getBotConfig();
     if (!memoryStore.assignments) return false;
     const initialLen = memoryStore.assignments.length;
     memoryStore.assignments = memoryStore.assignments.filter((a) => a.id !== id);
     if (memoryStore.assignments.length !== initialLen) {
       saveStore(memoryStore);
-      void this.saveBotConfig({ assignments: memoryStore.assignments });
+      await this.saveBotConfig({ assignments: memoryStore.assignments });
       return true;
     }
     return false;
   },
 
   async syncStudent(id: string): Promise<StudentData | null> {
+    const handle = memoryStore.students.find((s) => s.id === id)?.codeforcesHandle;
+    if (!handle) return null;
+
+    const [u] = await fetchCF<any[]>('user.info', { handles: handle });
+    if (!u) throw new Error(`Codeforces handle "${handle}" was not found.`);
+    const subs = await fetchCF<any[]>('user.status', { handle, from: '1', count: '1000' });
+    const ratingChanges = await fetchCF<any[]>('user.rating', { handle }).catch(() => null);
+
+    // Look the student up again: a concurrent Supabase sync may have replaced the roster meanwhile
     const student = memoryStore.students.find((s) => s.id === id);
     if (!student) return null;
 
-    try {
-      const users = await fetchCF<any[]>('user.info', {
-        handles: student.codeforcesHandle,
-      });
-      if (users && users.length > 0) {
-        const u = users[0];
-        if (student.stats) {
-          student.stats.rating = u.rating || 0;
-          student.stats.rank = u.rank || 'unrated';
-          student.stats.maxRating = u.maxRating || 0;
-          student.stats.maxRank = u.maxRank || 'unrated';
-          student.stats.avatar = u.titlePhoto || u.avatar || student.stats.avatar;
-          student.stats.lastOnlineTimeSeconds = u.lastOnlineTimeSeconds || 0;
-          student.stats.lastSyncedAt = new Date().toISOString();
-        }
+    const solvedProblems = new Set<string>();
+    subs.forEach((sub: any) => {
+      if (sub.verdict === 'OK' && sub.problem) {
+        solvedProblems.add(`${sub.problem.contestId}-${sub.problem.index}`);
       }
+    });
 
-      const subs = await fetchCF<any[]>('user.status', {
-        handle: student.codeforcesHandle,
-        from: '1',
-        count: '1000',
-      });
-      const solvedProblems = new Set<string>();
-      subs.forEach((sub: any) => {
-        if (sub.verdict === 'OK' && sub.problem) {
-          solvedProblems.add(`${sub.problem.contestId}-${sub.problem.index}`);
-        }
-      });
-      if (student.stats) {
-        student.stats.solvedCount = solvedProblems.size;
-      }
-      student.submissions = subs.slice(0, 50).map((s) => ({
-        id: String(s.id),
-        problemId: `${s.problem?.contestId}${s.problem?.index}`,
-        problemName: s.problem?.name || 'Problem',
-        contestId: s.problem?.contestId,
-        index: s.problem?.index,
-        rating: s.problem?.rating,
-        tags: s.problem?.tags ? JSON.stringify(s.problem.tags) : '[]',
-        verdict: s.verdict,
-        passededTestCount: s.passedTestCount,
-        timeConsumedMillis: s.timeConsumedMillis,
-        memoryConsumedBytes: s.memoryConsumedBytes,
-        submittedAt: new Date((s.creationTimeSeconds || 0) * 1000).toISOString(),
+    student.stats = {
+      id: student.stats?.id || `stats-${student.id}`,
+      studentId: student.id,
+      rating: u.rating || 0,
+      rank: u.rank || 'unrated',
+      maxRating: u.maxRating || 0,
+      maxRank: u.maxRank || 'unrated',
+      solvedCount: solvedProblems.size,
+      contestCount: ratingChanges ? ratingChanges.length : student.stats?.contestCount || 0,
+      avatar:
+        u.titlePhoto || u.avatar || student.stats?.avatar || 'https://userpic.codeforces.org/no-avatar.jpg',
+      lastOnlineTimeSeconds: u.lastOnlineTimeSeconds || 0,
+      lastSyncedAt: new Date().toISOString(),
+    };
+    student.submissions = subs.slice(0, 50).map(mapSubmission);
+    if (ratingChanges) {
+      student.contestParticipations = ratingChanges.map((rc) => ({
+        id: `cp-${rc.contestId}-${student.id}`,
+        contestId: rc.contestId,
+        contest: {
+          id: rc.contestId,
+          name: rc.contestName,
+          startTime: new Date((rc.ratingUpdateTimeSeconds || 0) * 1000).toISOString(),
+        },
+        rank: rc.rank,
+        oldRating: rc.oldRating,
+        newRating: rc.newRating,
+        ratingDelta: rc.newRating - rc.oldRating,
+        ratingUpdateTime: new Date((rc.ratingUpdateTimeSeconds || 0) * 1000).toISOString(),
       }));
+    }
+    saveStore(memoryStore);
 
-      // Fetch contest rating history
-      try {
-        const ratingChanges = await fetchCF<any[]>('user.rating', {
-          handle: student.codeforcesHandle,
-        });
-        if (Array.isArray(ratingChanges)) {
-          student.contestParticipations = ratingChanges.map((rc) => ({
-            id: `cp-${rc.contestId}-${student.id}`,
-            contestId: rc.contestId,
-            contest: {
-              id: rc.contestId,
-              name: rc.contestName,
-              startTime: new Date((rc.ratingUpdateTimeSeconds || 0) * 1000).toISOString(),
-            },
-            rank: rc.rank,
-            oldRating: rc.oldRating,
-            newRating: rc.newRating,
-            ratingDelta: rc.newRating - rc.oldRating,
-            ratingUpdateTime: new Date((rc.ratingUpdateTimeSeconds || 0) * 1000).toISOString(),
-          }));
-          if (student.stats) {
-            student.stats.contestCount = ratingChanges.length;
-          }
-        }
-      } catch (e) {}
-
-      saveStore(memoryStore);
-
-      // Update in Supabase
-      try {
-        const { error: syncErr } = await supabase
-          .from('students')
-          .update({
-            stats: (student.stats as any),
-            submissions: (student.submissions as any),
-            contest_participations: (student.contestParticipations as any),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('codeforces_handle', student.codeforcesHandle);
-        if (syncErr) {
-          console.warn('[Supabase syncStudent] Update error:', syncErr.message);
-        }
-      } catch (e) {}
-    } catch (err) {
-      console.error('Error syncing student:', err);
+    const { error: syncErr } = await supabase
+      .from('students')
+      .update({
+        stats: student.stats as any,
+        submissions: student.submissions as any,
+        contest_participations: student.contestParticipations as any,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('codeforces_handle', handle);
+    if (syncErr) {
+      console.warn('[Supabase syncStudent] Update error:', syncErr.message);
     }
     return student;
   },
@@ -1425,7 +1423,7 @@ export const serverStore = {
               problemName: s.problemName || 'Problem',
               problemRating: s.rating || s.problemRating || null,
               tags: parsedTags,
-              verdict: s.verdict || 'OK',
+              verdict: s.verdict || 'UNKNOWN',
               language: s.language || 'C++',
               submittedAt: submittedAt,
             });
@@ -1455,7 +1453,7 @@ export const serverStore = {
           avatar: s.stats?.avatar,
           lastOnlineTimeSeconds: s.stats?.lastOnlineTimeSeconds,
           currentProblem: recentSub ? `${recentSub.problemIndex}. ${recentSub.problemName}` : null,
-          currentProblemUrl: recentSub ? (recentSub.contestId ? `https://codeforces.com/contest/${recentSub.contestId}/problem/${recentSub.problemIndex}` : `https://codeforces.com/problemset/problem/${recentSub.contestId}/${recentSub.problemIndex}`) : null,
+          currentProblemUrl: recentSub?.contestId ? `https://codeforces.com/contest/${recentSub.contestId}/problem/${recentSub.problemIndex}` : null,
           isSolving: recentSub ? (recentSub.verdict !== 'OK') : false,
         };
       })
@@ -1465,13 +1463,6 @@ export const serverStore = {
     const classSummary = {
       ...analytics,
       recentActivity,
-      mostImprovedStudents: leaderboard.slice(0, 5).map((l: any) => ({
-        studentId: l.studentId,
-        name: l.name,
-        handle: l.handle,
-        ratingChange: l.recentRatingChange || 0,
-        currentRating: l.rating,
-      })),
       liveStudents,
     };
 
@@ -1515,7 +1506,7 @@ export const serverStore = {
     };
   },
 
-  getLeaderboard(classId?: string): any[] {
+  getLeaderboard(classId?: string): LeaderboardEntry[] {
     const students = this.getStudents(classId).filter((s) => s.active);
     const sorted = [...students].sort(
       (a, b) => (b.stats?.rating || 0) - (a.stats?.rating || 0)
@@ -1533,10 +1524,14 @@ export const serverStore = {
         studentId: s.id,
         name: s.name,
         handle: s.codeforcesHandle,
+        className: s.className || '',
         avatar: s.stats?.avatar || 'https://userpic.codeforces.org/no-avatar.jpg',
         rating: s.stats?.rating || 0,
+        maxRating: s.stats?.maxRating || 0,
         rankTitle: s.stats?.rank || 'unrated',
         solvedCount: s.stats?.solvedCount || 0,
+        contestCount: s.stats?.contestCount || 0,
+        active: s.active,
         recentRatingChange: recentDelta,
       };
     });
@@ -1553,7 +1548,11 @@ export const serverStore = {
     const sortedRatings = [...ratings].sort((a, b) => a - b);
     const medianRating =
       sortedRatings.length > 0
-        ? sortedRatings[Math.floor(sortedRatings.length / 2)]
+        ? Math.round(
+            (sortedRatings[Math.floor((sortedRatings.length - 1) / 2)] +
+              sortedRatings[Math.floor(sortedRatings.length / 2)]) /
+              2
+          )
         : 0;
 
     const ratingDistribution = [
@@ -1561,8 +1560,8 @@ export const serverStore = {
       { range: 'Pupil (1200-1399)', count: ratings.filter((r) => r >= 1200 && r < 1400).length },
       { range: 'Specialist (1400-1599)', count: ratings.filter((r) => r >= 1400 && r < 1600).length },
       { range: 'Expert (1600-1899)', count: ratings.filter((r) => r >= 1600 && r < 1900).length },
-      { range: 'Cand. Master (1900-2199)', count: ratings.filter((r) => r >= 1900 && r < 2100).length },
-      { range: 'Master+ (2200+)', count: ratings.filter((r) => r >= 2100).length },
+      { range: 'Cand. Master (1900-2099)', count: ratings.filter((r) => r >= 1900 && r < 2100).length },
+      { range: 'Master+ (2100+)', count: ratings.filter((r) => r >= 2100).length },
     ];
 
     const tagStats: Record<string, { attempted: number; solved: number; failed: number }> = {};
@@ -1632,7 +1631,7 @@ export const serverStore = {
                 : [];
           } catch (e) {}
 
-          const verdict = s.verdict || 'OK';
+          const verdict = s.verdict || 'UNKNOWN';
           const pKey = `${s.contestId}-${s.index || s.problemIndex || 'A'}`;
           const pRating = s.rating || s.problemRating || null;
           const probUrl = s.contestId
@@ -1759,7 +1758,7 @@ export const serverStore = {
             submittedAt: subDateStr,
             timeConsumedMillis: s.timeConsumedMillis,
             memoryConsumedBytes: s.memoryConsumedBytes,
-            passedTestCount: s.passedTestCount,
+            passedTestCount: s.passedTestCount ?? s.passededTestCount,
           });
         }
       }
@@ -2111,12 +2110,10 @@ export const serverStore = {
 
   loadDemoRoster(): { success: boolean; studentCount: number; message: string } {
     const backupFile = STORAGE_FILE.replace('.json', '.real_backup.json');
-    if (!fs.existsSync(backupFile)) {
-      try {
-        fs.writeFileSync(backupFile, JSON.stringify(memoryStore, null, 2), 'utf-8');
-      } catch (e) {
-        console.warn('Failed to snapshot backup before demo roster load:', e);
-      }
+    // Always refresh the snapshot, or restoring would bring back an old roster. If it can't be
+    // written, let it throw: demo mode must not start without a backup.
+    if (!this.isDemoActive()) {
+      fs.writeFileSync(backupFile, JSON.stringify(memoryStore, null, 2), 'utf-8');
     }
 
     const DEMO_CLASSES: ClassroomData[] = [
@@ -2351,7 +2348,7 @@ export const serverStore = {
       totalStudents,
       totalClasses,
       totalSubmissions,
-      supabaseConfigured: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
+      supabaseConfigured: supabaseReady,
     };
   },
 

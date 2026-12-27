@@ -7,6 +7,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const classId = searchParams.get('classId') || undefined;
+    await serverStore.syncFromSupabase();
     const leaderboard = serverStore.getLeaderboard(classId);
     return NextResponse.json(leaderboard);
   } catch (err: any) {

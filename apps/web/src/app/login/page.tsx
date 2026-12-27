@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { User, Lock, LogIn, Sparkles, AlertCircle } from 'lucide-react';
+import { User, Lock, LogIn, Sparkles, AlertCircle, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [teacherKey, setTeacherKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,24 +19,44 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('http://localhost:4000/api/auth/login', {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (res.ok) {
-        localStorage.setItem('token', data.token);
-        if (data.user.role === 'TEACHER') {
-          router.push('/');
-        } else {
-          router.push('/dashboard'); // or wherever student goes
-        }
+        localStorage.setItem('cf_hub_token', data.token);
+        router.push('/');
       } else {
         setError(data.error || 'Login failed');
       }
     } catch (err: any) {
       setError('Network error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKeySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: teacherKey }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem('cf_hub_token', data.token);
+        router.push('/');
+      } else {
+        setError(data.error || 'Sign in failed');
+      }
+    } catch {
+      setError('Could not sign in. Check the key and your connection.');
     } finally {
       setLoading(false);
     }
@@ -64,6 +85,34 @@ export default function LoginPage() {
             <span>{error}</span>
           </div>
         )}
+
+        <form onSubmit={handleKeySubmit} className="space-y-4 relative">
+          <div className="space-y-1.5">
+            <label htmlFor="teacher-key" className="text-xs font-semibold text-zinc-300">Teacher Key</label>
+            <div className="relative">
+              <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <input
+                id="teacher-key"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={teacherKey}
+                onChange={(e) => setTeacherKey(e.target.value)}
+                className="glass-input w-full pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 transition"
+                placeholder="The ADMIN_API_KEY set on the server"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {loading ? 'Signing in...' : 'Sign In with Key'}
+          </button>
+        </form>
+
+        <p className="my-6 text-center text-xs text-zinc-500 relative">or use an account</p>
 
         <form onSubmit={handleSubmit} className="space-y-4 relative">
           <div className="space-y-1.5">

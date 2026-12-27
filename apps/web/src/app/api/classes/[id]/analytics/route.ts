@@ -9,6 +9,7 @@ export async function GET(
 ) {
   try {
     const classId = params.id;
+    await serverStore.syncFromSupabase();
     const analytics = serverStore.getAnalytics(classId);
     return NextResponse.json(analytics);
   } catch (err: any) {
