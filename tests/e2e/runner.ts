@@ -1028,8 +1028,11 @@ async function main() {
   let ip = 0;
   /** Each call comes from a new connection unless one is given, so limits don't leak between tests. */
   const studentSignIn = (body: any, from = `10.1.${++ip}.1`) => callApi('POST', '/api/auth/student', { 'x-real-ip': from }, body);
+  /** Someone already on the class list needs their own code, a new student the code of the class. */
   const enroll = async (handle: string, classId = CLASS) => {
-    const res = await studentSignIn({ codeforcesHandle: handle, name: handle, classCode: auth.getJoinCode(classId), password: 'secret-1' });
+    const listed = supabaseStudents.find((s) => s.codeforces_handle === handle);
+    const classCode = listed ? auth.getPersonalCode(listed.id) : auth.getJoinCode(classId);
+    const res = await studentSignIn({ codeforcesHandle: handle, name: handle, classCode, password: 'secret-1' });
     const json = await res.json();
     assert.equal(res.status, 200, JSON.stringify(json));
     return bearer(json.token);
@@ -1162,20 +1165,43 @@ async function main() {
     assert.equal(new Set(supabaseStudents.map((s) => s.id)).size, 3 + handles.length);
   });
 
+  await online('A classmate with the class code cannot take over a listed student', async () => {
+    const claim = (classCode: string) => studentSignIn({ codeforcesHandle: 'ali', name: 'Ali', classCode, password: 'attacker' });
+    assert.equal((await claim(auth.getJoinCode(CLASS))).status, 403, 'the whole class knows this code');
+    assert.equal((await claim(auth.getPersonalCode('student-2'))).status, 403, "another student's code");
+
+    const list = await (await callApi('GET', '/api/students', asAdmin)).json();
+    const personal = list.find((s: any) => s.id === 'student-1').joinCode;
+    assert.equal(personal, auth.getPersonalCode('student-1'), 'the teacher can hand out the personal code');
+    await enroll('ali');
+
+    const reset = await callApi('DELETE', '/api/auth/student?id=student-1', asAdmin);
+    assert.equal((await reset.json()).joinCode, personal);
+    assert.equal((await claim(auth.getJoinCode(CLASS))).status, 403, 'nor after a password reset');
+    await enroll('ali');
+    await withEnv({}, async () => assert.equal(auth.getPersonalCode('student-1'), ''));
+  });
+
+  await online('A student sign-in ends within a day, for shared computers', async () => {
+    const { Authorization } = await enroll('ali');
+    const { exp } = JSON.parse(Buffer.from(Authorization.split('.')[1], 'base64url').toString());
+    assert.ok(exp - Date.now() / 1000 <= 24 * 3600, `lasts ${Math.round((exp - Date.now() / 1000) / 3600)} hours`);
+  });
+
   await online('A handle belongs to whoever set its password', async () => {
-    const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS) };
+    const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getPersonalCode('student-1') };
     assert.equal((await studentSignIn({ ...claim, password: 'short' })).status, 400);
     assert.equal((await studentSignIn({ codeforcesHandle: 'ali', password: 'secret-1' })).status, 401, 'no password was set yet');
     assert.equal((await studentSignIn({ ...claim, classCode: auth.getJoinCode(OTHER_CLASS), password: 'secret-1' })).status, 403);
     assert.equal((await studentSignIn({ ...claim, password: 'secret-1' })).status, 200);
-    assert.equal((await studentSignIn({ ...claim, password: 'other-pass' })).status, 401, 'the class code must not override a password');
+    assert.equal((await studentSignIn({ ...claim, password: 'other-pass' })).status, 401, 'a code must not override a password');
     assert.equal((await studentSignIn({ codeforcesHandle: '@ALI', password: 'secret-1' })).status, 200);
     assert.ok(!JSON.stringify([...supabaseState]).includes('secret-1'), 'passwords are never stored as text');
   });
 
   await online('Two people claiming one handle at once cannot both win', async () => {
     const claim = (password: string) =>
-      studentSignIn({ codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS), password });
+      studentSignIn({ codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getPersonalCode('student-1'), password });
     const statuses = (await Promise.all([claim('secret-1'), claim('secret-2')])).map((r) => r.status).sort();
     assert.deepEqual(statuses, [200, 401]);
   });
@@ -1203,7 +1229,7 @@ async function main() {
     const student = await enroll('ali');
     supabaseStateDown = true;
     try {
-      const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS), password: 'attacker' };
+      const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getPersonalCode('student-1'), password: 'attacker' };
       assert.equal((await studentSignIn(claim)).status, 503);
       assert.equal((await callApi('GET', '/api/leaderboard', student)).status, 503);
     } finally {

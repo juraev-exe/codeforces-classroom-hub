@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { getPersonalCode, requireAuth } from '@/lib/auth';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     const classId = searchParams.get('classId') || undefined;
     const search = searchParams.get('search') || undefined;
     await serverStore.syncFromSupabase();
-    const students = serverStore.getStudents(classId, search);
+    const students = serverStore.getStudents(classId, search).map((s) => ({ ...s, joinCode: getPersonalCode(s.id) }));
     return NextResponse.json(students);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

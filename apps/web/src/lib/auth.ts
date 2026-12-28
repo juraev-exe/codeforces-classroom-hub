@@ -2,8 +2,8 @@ import { createHash, createHmac, createPublicKey, timingSafeEqual, verify } from
 import { NextResponse } from 'next/server';
 
 const MIN_ADMIN_KEY_LENGTH = 16;
-const TEACHER_SESSION_HOURS = 12;
-const STUDENT_SESSION_HOURS = 30 * 24;
+// Short, because a class often shares computers
+const SESSION_HOURS = 12;
 
 /** Constant-time comparison; false when either side is empty. */
 export function secretsMatch(given: string | null | undefined, expected: string | null | undefined): boolean {
@@ -62,7 +62,7 @@ function signToken(claims: object, hours: number, secret: string): string {
 
 function teacherSession(id: string, adminKey: string): NextResponse {
   return NextResponse.json({
-    token: signToken({ id, role: 'teacher' }, TEACHER_SESSION_HOURS, sessionSecret(adminKey)),
+    token: signToken({ id, role: 'teacher' }, SESSION_HOURS, sessionSecret(adminKey)),
   });
 }
 
@@ -125,20 +125,25 @@ function googleEmail(credential: string, clientId: string, keys: any[]): string 
 }
 
 /**
- * Code that lets a student join one class. The teacher shares it with the invite link. Empty, and
- * so never accepted, while no teacher key is set.
+ * Empty, and so never accepted, while no teacher key is set.
  * ponytail: derived from the teacher key, so a leaked code only changes when that key does.
  */
-export function getJoinCode(classId: string): string {
+function deriveCode(purpose: string, length: number): string {
   const adminKey = getAdminKey();
   if (!adminKey) return '';
-  return createHmac('sha256', sessionSecret(adminKey, 'student')).update(`join:${classId}`).digest('hex').slice(0, 8).toUpperCase();
+  return createHmac('sha256', sessionSecret(adminKey, 'student')).update(purpose).digest('hex').slice(0, length).toUpperCase();
 }
+
+/** Lets a new student join one class. The teacher shares it with the whole class. */
+export const getJoinCode = (classId: string) => deriveCode(`join:${classId}`, 8);
+
+/** Lets one student who is already on the list set their password. The teacher gives it to them alone. */
+export const getPersonalCode = (studentId: string) => deriveCode(`student:${studentId}`, 10);
 
 /** `version` ties the session to the student's current password. Null when sign-in is not set up. */
 export function createStudentToken(studentId: string, version: string): string | null {
   const adminKey = getAdminKey();
-  return adminKey ? signToken({ id: studentId, role: 'student', v: version }, STUDENT_SESSION_HOURS, sessionSecret(adminKey, 'student')) : null;
+  return adminKey ? signToken({ id: studentId, role: 'student', v: version }, SESSION_HOURS, sessionSecret(adminKey, 'student')) : null;
 }
 
 /** The student a request claims to be. Use getMember, which also checks that the student still exists. */

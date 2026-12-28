@@ -164,6 +164,8 @@ export interface Student {
   updatedAt: string;
   className?: string;
   stats?: StudentStats | null;
+  /** Lets this student set a password the first time. Only the teacher gets it. */
+  joinCode?: string;
 }
 
 export interface Classroom {

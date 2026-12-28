@@ -247,11 +247,18 @@ export default function StudentsPage() {
     }
   }
 
-  async function handleResetPassword(id: string, name: string) {
-    if (!confirm(`Reset the password of "${name}"? They are signed out and must join again with the class code.`)) return;
+  function showInvite(name: string, handle: string, code?: string) {
+    if (!code) return alert('Set the teacher key (ADMIN_API_KEY) first.');
+    const link = `${window.location.origin}/join?code=${code}&handle=${encodeURIComponent(handle)}`;
+    // A prompt, so that the link can be copied in every browser
+    prompt(`Personal link for ${name}. Send it to them only: it lets them choose a password.`, link);
+  }
+
+  async function handleResetPassword(id: string, name: string, handle: string) {
+    if (!confirm(`Reset the password of "${name}"? They are signed out and need their personal link to join again.`)) return;
     try {
-      await fetchApi(`/api/auth/student?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      alert(`Done. ${name} can now join again with the class code and a new password.`);
+      const { joinCode } = await fetchApi<{ joinCode: string }>(`/api/auth/student?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      showInvite(name, handle, joinCode);
     } catch (err: any) {
       alert(`The password was not reset: ${err.message}`);
     }
@@ -615,7 +622,17 @@ export default function StudentsPage() {
 
                         <button
                           type="button"
-                          onClick={() => handleResetPassword(s.id, s.name)}
+                          onClick={() => showInvite(s.name, s.codeforcesHandle, s.joinCode)}
+                          title="Personal Invite Link"
+                          aria-label={`Show the personal invite link of ${s.name}`}
+                          className="p-2 rounded-[10px] text-zinc-400 hover:text-blue-400 hover:bg-white/[0.06]"
+                        >
+                          <Link2 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleResetPassword(s.id, s.name, s.codeforcesHandle)}
                           title="Reset Password"
                           aria-label={`Reset the password of ${s.name}`}
                           className="p-2 rounded-[10px] text-zinc-400 hover:text-amber-400 hover:bg-white/[0.06]"

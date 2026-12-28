@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createStudentToken, getClientId, getJoinCode, requireAuth, secretsMatch, signInError } from '@/lib/auth';
+import { createStudentToken, getClientId, getJoinCode, getPersonalCode, requireAuth, secretsMatch, signInError } from '@/lib/auth';
 import { cleanText, errorResponse, hashPassword, passwordKey, passwordMatches, type StudentPassword } from '@/lib/members';
 import { serverStore } from '@/lib/server-store';
 
@@ -13,8 +13,9 @@ const ROSTER_LIMIT = 500;
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /**
- * Student sign-in. The first time, the class code from the teacher is needed and the password given
- * becomes the student's own. After that, handle and password are enough.
+ * Student sign-in. The first time, a code from the teacher is needed and the password given becomes
+ * the student's own. After that, handle and password are enough. The class code only adds new
+ * students: everyone in the class knows it, so it must not open a handle that is already listed.
  */
 export async function POST(req: Request) {
   const notReady = signInError();
@@ -43,14 +44,15 @@ export async function POST(req: Request) {
     let stored = student ? await serverStore.readState<StudentPassword>(passwordKey(student.id)) : null;
     if (!stored) {
       if (!classCode) {
-        return fail('This handle has no password yet. The first time, join with the class code from your teacher.', 401);
+        return fail('This handle has no password yet. The first time, join with the code from your teacher.', 401);
       }
-      const classroom = serverStore.getClassrooms().find((c) => secretsMatch(classCode, getJoinCode(c.id)));
-      if (!classroom) return fail('That class code is not correct. Please ask your teacher.', 403);
-      if (student && student.classId !== classroom.id) {
-        return fail('This handle is in another class. Please ask your teacher.', 403);
-      }
-      if (!student) {
+      if (student) {
+        if (!secretsMatch(classCode, getPersonalCode(student.id))) {
+          return fail('This handle is already on the class list. Ask your teacher for your personal code.', 403);
+        }
+      } else {
+        const classroom = serverStore.getClassrooms().find((c) => secretsMatch(classCode, getJoinCode(c.id)));
+        if (!classroom) return fail('That class code is not correct. Please ask your teacher.', 403);
         if (!name) return fail('Please enter your name.', 400);
         if (serverStore.getStudents().length >= ROSTER_LIMIT) return fail('The class is full. Please ask your teacher.', 403);
         student = await serverStore.addStudent({ name, codeforcesHandle: handle, classId: classroom.id });
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
   }
 }
 
-/** The teacher resets a forgotten password. The student then joins again with the class code. */
+/** The teacher resets a forgotten password. The student then joins again with their personal code. */
 export async function DELETE(req: Request) {
   const authError = requireAuth(req);
   if (authError) return authError;
@@ -77,7 +79,7 @@ export async function DELETE(req: Request) {
   if (!id) return fail('ID parameter is required', 400);
   try {
     await serverStore.removeState([passwordKey(id)]);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, joinCode: getPersonalCode(id) });
   } catch (err) {
     return errorResponse(err);
   }

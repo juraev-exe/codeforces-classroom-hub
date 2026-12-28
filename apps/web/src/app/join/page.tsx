@@ -13,10 +13,11 @@ const INPUT = 'glass-input form-input';
 function JoinForm() {
   const { signIn } = useSession();
   const router = useRouter();
+  const params = useSearchParams();
   const [form, setForm] = useState({
-    classCode: useSearchParams().get('code') || '',
+    classCode: params.get('code') || '',
     name: '',
-    codeforcesHandle: '',
+    codeforcesHandle: params.get('handle') || '',
     password: '',
   });
   const [loading, setLoading] = useState(false);
@@ -59,7 +60,7 @@ function JoinForm() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold text-zinc-300">Class code</span>
+          <span className="text-xs font-semibold text-zinc-300">Class code or personal code</span>
           <input {...field('classCode')} maxLength={20} autoComplete="off" placeholder="From your teacher" />
         </label>
         <label className="block space-y-1.5">
