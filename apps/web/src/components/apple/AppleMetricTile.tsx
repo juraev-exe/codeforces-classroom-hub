@@ -19,12 +19,12 @@ export interface AppleMetricTileProps {
 }
 
 const ACCENT_ICON_STYLES: Record<NonNullable<AppleMetricTileProps['accentColor']>, string> = {
-  blue: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-  emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  purple: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-  amber: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  rose: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-  slate: 'bg-white/[0.06] text-zinc-300 border-white/[0.1]',
+  blue: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
+  emerald: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
+  purple: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
+  amber: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
+  rose: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
+  slate: 'bg-white/[0.04] text-zinc-400 border-white/[0.08]',
 };
 
 export function AppleMetricTile({
@@ -43,13 +43,13 @@ export function AppleMetricTile({
       className={cn('flex flex-col justify-between gap-3', className)}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="caption-label text-[11px] text-zinc-400 select-none">
+        <span className="text-xs font-medium text-zinc-400 select-none">
           {label}
         </span>
         {icon && (
           <div
             className={cn(
-              'w-9 h-9 rounded-[11px] border flex items-center justify-center shrink-0',
+              'w-8 h-8 rounded-lg border flex items-center justify-center shrink-0',
               ACCENT_ICON_STYLES[accentColor]
             )}
           >
@@ -60,7 +60,7 @@ export function AppleMetricTile({
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <div className="text-[28px] sm:text-[30px] font-semibold text-white tracking-tight leading-none tabular-nums">
+          <div className="text-[28px] sm:text-[32px] font-medium text-white tracking-tight leading-none tabular-nums">
             {value}
           </div>
 

@@ -31,6 +31,9 @@ async function runAutomation(req: Request) {
       }
     };
 
+    // First, so the alerts and the class activity page use fresh submissions. A handle that fails is
+    // logged only: one renamed Codeforces account must not raise a cron alarm every half hour.
+    const refreshed = await serverStore.syncStalestStudents(5);
     // One at a time: each task rewrites the shared sent_alerts list, so parallel runs lose entries
     // and send duplicates. Digests go last because they re-sync every student.
     const contestAlerts = await safeRun('contestAlerts', () => serverStore.checkContestAlerts());
@@ -81,6 +84,7 @@ async function runAutomation(req: Request) {
       timestamp: nowIso,
       alerted: (contestAlerts as any)?.alerted || [],
       skippedCount: (contestAlerts as any)?.skipped?.length || 0,
+      refreshed,
       contestAlerts,
       ratingDigests,
       potdPush,

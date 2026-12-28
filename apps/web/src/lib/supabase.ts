@@ -15,8 +15,9 @@ export function createServerClient(key: string | undefined) {
     'https://dplomuzilxqhhjeyjxix.supabase.co';
   return createClient<Database>(url, key || 'not-set', {
     auth: { persistSession: false, autoRefreshToken: false },
-    // Without a key every call returns an error instead of reaching the network
-    global: key ? {} : { fetch: () => Promise.reject(new Error('SUPABASE_SECRET_KEY is not set')) },
+    // Without a key every call returns an error instead of reaching the network. It must be an answer:
+    // a rejected fetch counts as a lost connection, which the library retries for 7 seconds.
+    global: key ? {} : { fetch: async () => Response.json({ message: 'SUPABASE_SECRET_KEY is not set' }, { status: 401 }) },
   });
 }
 

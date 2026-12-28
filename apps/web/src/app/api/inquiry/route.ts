@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { sendTelegramNotification } from '@/lib/server-store';
+import { getClientId } from '@/lib/auth';
+import { sendTelegramNotification, serverStore } from '@/lib/server-store';
 import { escapeHtml } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,12 @@ export async function POST(req: Request) {
         { error: 'Contact name and email or Telegram handle are required.' },
         { status: 400 }
       );
+    }
+
+    // Public form that messages the teacher
+    const limit = await serverStore.checkAndIncrementRateLimit(`inquiry:${getClientId(req)}`, 5);
+    if (!limit.allowed) {
+      return NextResponse.json({ error: 'Too many messages. Please try again in an hour.' }, { status: 429 });
     }
 
     const cleanAcademy = String(academyName || 'Not specified').slice(0, 120);

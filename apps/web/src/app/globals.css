@@ -12,14 +12,8 @@
 }
 
 body {
-  background-color: #090B10;
-  background-image: radial-gradient(
-    ellipse 90% 45% at 50% -10%,
-    rgba(59, 130, 246, 0.09),
-    transparent 70%
-  );
-  background-attachment: fixed;
-  color: #F5F5F7;
+  background-color: #0b0d14;
+  color: #eef0f5;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui, sans-serif;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
@@ -30,138 +24,125 @@ body {
 }
 
 /* ---------------------------------------------------- */
-/* APPLE TRANSLUCENT MATERIALS & SUBTLE DEPTH           */
+/* QUIET INK-NEUTRAL SURFACES & HAIRLINES               */
 /* ---------------------------------------------------- */
 .glass-panel {
-  background: rgba(16, 20, 30, 0.68);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.28),
-    0 16px 36px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: #11141c;
+  border: 1px solid rgba(238, 240, 245, 0.08);
 }
 
 .glass-card {
-  background: rgba(18, 22, 33, 0.56);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.24),
-    0 10px 24px rgba(0, 0, 0, 0.26);
+  background: #11141c;
+  border: 1px solid rgba(238, 240, 245, 0.08);
   transition:
-    transform 180ms var(--ease-apple-out),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    transform 160ms var(--ease-apple-out),
+    background-color 160ms var(--ease-apple-out),
+    border-color 160ms var(--ease-apple-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-card:hover {
-    background: rgba(22, 27, 40, 0.7);
-    border-color: rgba(255, 255, 255, 0.14);
-    border-top-color: rgba(255, 255, 255, 0.22);
-    box-shadow:
-      0 2px 6px rgba(0, 0, 0, 0.28),
-      0 14px 30px rgba(0, 0, 0, 0.34);
+    background: #161a24;
+    border-color: rgba(238, 240, 245, 0.13);
   }
 }
 
 .glass-panel-elevated {
-  background: rgba(20, 25, 37, 0.78);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.36),
-    0 24px 56px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: #141822;
+  border: 1px solid rgba(238, 240, 245, 0.1);
 }
 
 .glass-card-interactive {
-  background: rgba(18, 23, 35, 0.62);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.26),
-    0 12px 28px rgba(0, 0, 0, 0.3);
+  background: #11141c;
+  border: 1px solid rgba(238, 240, 245, 0.08);
   transition:
-    transform 180ms var(--ease-apple-out),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    transform 160ms var(--ease-apple-out),
+    background-color 160ms var(--ease-apple-out),
+    border-color 160ms var(--ease-apple-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-card-interactive:hover {
-    transform: translateY(-1.5px);
-    background: rgba(24, 30, 44, 0.74);
-    border-color: rgba(255, 255, 255, 0.16);
-    border-top-color: rgba(255, 255, 255, 0.24);
-    box-shadow:
-      0 4px 10px rgba(0, 0, 0, 0.32),
-      0 18px 36px rgba(0, 0, 0, 0.38);
+    background: #181c26;
+    border-color: rgba(238, 240, 245, 0.14);
   }
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.045);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-top-color: rgba(255, 255, 255, 0.15);
+  background: #1a1e28;
+  border: 1px solid rgba(238, 240, 245, 0.09);
   transition:
     transform 140ms var(--ease-apple-out),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    opacity 150ms ease;
+    background-color 150ms var(--ease-apple-out),
+    border-color 150ms var(--ease-apple-out),
+    opacity 150ms var(--ease-apple-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-pill:hover {
-    background: rgba(255, 255, 255, 0.085);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: #222734;
+    border-color: rgba(238, 240, 245, 0.15);
   }
 }
 
 .glass-input {
-  background: rgba(11, 14, 21, 0.72);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0b0d14;
+  border: 1px solid rgba(238, 240, 245, 0.1);
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+    background-color 150ms var(--ease-apple-out),
+    border-color 150ms var(--ease-apple-out),
+    box-shadow 150ms var(--ease-apple-out);
 }
 
 .glass-input:focus {
   outline: none;
-  background: rgba(13, 17, 26, 0.88);
-  border-color: rgba(59, 130, 246, 0.75);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  background: #0e111a;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.form-input {
+  width: 100%;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: #eef0f5;
+}
+.form-input::placeholder {
+  color: #7a8296;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.625rem 1rem;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: #3b82f6;
+}
+.btn-primary:disabled {
+  opacity: 0.5;
 }
 
 .glass-tag {
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top-color: rgba(255, 255, 255, 0.16);
+  background: rgba(238, 240, 245, 0.05);
+  border: 1px solid rgba(238, 240, 245, 0.09);
 }
 
-/* Legacy ambient classes kept subtle so untouched routes remain calm */
-.glass-ambient-cyan { background: radial-gradient(circle, rgba(56, 189, 248, 0.06) 0%, transparent 70%); }
-.glass-ambient-purple { background: radial-gradient(circle, rgba(168, 85, 247, 0.06) 0%, transparent 70%); }
-.glass-ambient-emerald { background: radial-gradient(circle, rgba(16, 185, 129, 0.06) 0%, transparent 70%); }
+/* Legacy ambient classes neutralized */
+.glass-ambient-cyan,
+.glass-ambient-purple,
+.glass-ambient-emerald {
+  background: none;
+}
 
 /* ---------------------------------------------------- */
 /* LIGHT MODE INVERSIONS (APPLE #F5F5F7 CANVAS)         */
@@ -171,13 +152,9 @@ html.light {
 }
 
 html.light body {
-  background-color: #F5F5F7 !important;
-  background-image: radial-gradient(
-    ellipse 90% 45% at 50% -10%,
-    rgba(59, 130, 246, 0.06),
-    transparent 70%
-  ) !important;
-  color: #1D1D1F !important;
+  background-color: #f5f7fa !important;
+  background-image: none !important;
+  color: #111827 !important;
 }
 
 html.light .text-white { color: #1D1D1F !important; }
@@ -472,13 +449,17 @@ html.light.theme-minimal ::-webkit-scrollbar-thumb:hover {
 
 /* Apple Typography Foundations: Optical Tracking, Leading & Orphan Prevention */
 h1,
-h2,
-h3,
 .heading-display {
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   text-wrap: balance;
   font-kerning: normal;
+}
+
+h2,
+h3 {
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 p {
@@ -486,9 +467,8 @@ p {
 }
 
 .caption-label {
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-weight: 500;
 }
 
 /* Apple Vibrancy on Translucent Surfaces */
@@ -532,9 +512,9 @@ p {
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 120ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
     scroll-behavior: auto !important;
-    transform: none !important;
   }
 }
 

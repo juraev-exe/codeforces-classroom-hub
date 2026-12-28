@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getWebhookSecret, requireAuth, secretsMatch } from '@/lib/auth';
+import { getJoinCode, getWebhookSecret, requireAuth, secretsMatch } from '@/lib/auth';
 import { serverStore, fetchCF, type RegistrationSession, type StudentData } from '@/lib/server-store';
 import { diagnoseStudentSync } from '@/lib/ai-coach/ai-coach.service';
 import {
@@ -27,7 +27,46 @@ function sessionKeyFor(chatId: number | string, fromId: string, isGroupChat: boo
   return isGroupChat && fromId ? `${chatId}:${fromId}` : String(chatId);
 }
 
-async function buildAIClassroomContext(): Promise<string> {
+// The same rules as on the website: the roster is for the teacher, the class pages for its members
+const TEACHER_ACTIONS = new Set(['/students', '/class', 'cb_students', 'cb_class']);
+const MEMBER_ACTIONS = new Set([
+  '/leaderboard', 'cb_leaderboard', '/homework', '/assignments', '/assignment', '/ps', 'cb_homework',
+  '/ai', '/ask', '/hint', 'cb_hint', // these spend the paid AI credit
+]);
+
+async function refuseAction(chatId: number | string, action: string, isTeacher: boolean, isMember: boolean): Promise<boolean> {
+  if (isTeacher || (!TEACHER_ACTIONS.has(action) && (isMember || !MEMBER_ACTIONS.has(action)))) return false;
+  await sendHtmlMessage(
+    chatId,
+    TEACHER_ACTIONS.has(action)
+      ? '🚫 Only the teacher can see the class list and analytics.'
+      : '🚫 Only students of the class can see this. Join with the link from your teacher.'
+  );
+  return true;
+}
+
+/**
+ * The class someone who is not the teacher may enrol in: the one whose code they sent, or the one of
+ * the enrolment they already started with a code.
+ */
+async function findInvitedClass(sKey: string, fromId: string, code?: string): Promise<string | undefined> {
+  if (code) {
+    const limit = await serverStore.checkAndIncrementRateLimit(`invite:${fromId}`, 20);
+    if (!limit.allowed) return undefined;
+    return serverStore.getClassrooms().find((c) => secretsMatch(code.toUpperCase(), getJoinCode(c.id)))?.id;
+  }
+  return (await serverStore.getRegistrationSessionAsync(sKey))?.classId;
+}
+
+async function sendCodeNeededMsg(chatId: number | string) {
+  await sendHtmlMessage(
+    chatId,
+    `🔑 <b>You need the class code to join.</b>\n\nAsk your teacher for it, then send:\n` +
+      `<code>/join CLASSCODE your_codeforces_handle Your Name</code>\n\nOr open the invite link from your teacher.`
+  );
+}
+
+async function buildAIClassroomContext(isTeacher: boolean): Promise<string> {
   const students = serverStore.getStudents();
   const leaderboard = serverStore.getLeaderboard();
   const settings = serverStore.getSettings();
@@ -40,8 +79,8 @@ async function buildAIClassroomContext(): Promise<string> {
   return `You are the dedicated AI Teaching & Development Assistant for Codeforces Classroom Hub, working with Coach ${settings.teacherName || 'Abubakr Juraev'} (@${settings.teacherHandle || 'AbubakrJ'}).
 Classroom telemetry:
 - Total Students Enrolled: ${students.length}
-- Students: ${students.map((s) => `@${s.codeforcesHandle} (${s.name}, Rating: ${s.stats?.rating || 0}, Solved: ${s.stats?.solvedCount || 0})`).join(', ')}
-- Top Ranked: ${leaderboard.slice(0, 3).map((l) => `#${l.rank} ${l.name} (@${l.handle}, ${l.rating})`).join(', ')}
+${isTeacher ? `- Students: ${students.map((s) => `@${s.codeforcesHandle} (${s.name}, Rating: ${s.stats?.rating || 0}, Solved: ${s.stats?.solvedCount || 0})`).join(', ')}
+- Top Ranked: ${leaderboard.slice(0, 3).map((l) => `#${l.rank} ${l.name} (@${l.handle}, ${l.rating})`).join(', ')}` : '- The person asking is not the teacher. Say nothing about individual students.'}
 - Next Upcoming Contests: ${contests.slice(0, 3).map((c) => c.name).join('; ')}
 - Classroom Solved Problems: ${analytics.totalSolvedProblems}
 - Classroom Average Rating: ${analytics.averageRating}
@@ -52,10 +91,10 @@ Instructions:
 3. Keep replies concise, clear, and plain text (no markdown symbols needed).`;
 }
 
-function deterministicAIFallback(prompt: string, webUrl: string): string {
+function deterministicAIFallback(prompt: string, webUrl: string, isTeacher: boolean): string {
   const q = prompt.toLowerCase();
 
-  if (q.includes('top') || q.includes('best') || q.includes('winner') || q.includes('highest')) {
+  if (isTeacher && (q.includes('top') || q.includes('best') || q.includes('winner') || q.includes('highest'))) {
     const lb = serverStore.getLeaderboard();
     if (lb.length === 0) {
       return 'No students are registered yet. Enroll using <code>/join &lt;handle&gt;</code>.';
@@ -70,7 +109,7 @@ function deterministicAIFallback(prompt: string, webUrl: string): string {
     );
   }
 
-  if (q.includes('how many') || q.includes('total students') || q.includes('roster')) {
+  if (isTeacher && (q.includes('how many') || q.includes('total students') || q.includes('roster'))) {
     const students = serverStore.getStudents();
     return (
       `👥 <b>Classroom Status:</b> You currently have <b>${students.length}</b> student(s) enrolled.\n\n` +
@@ -82,7 +121,7 @@ function deterministicAIFallback(prompt: string, webUrl: string): string {
     const analytics = serverStore.getAnalytics();
     const weak = analytics.weakTopics || [];
     let msg = `💡 <b>AI Practice &amp; Study Recommendations:</b>\n\n`;
-    if (weak.length > 0) {
+    if (isTeacher && weak.length > 0) {
       msg += `🎯 <b>Topics needing reinforcement:</b>\n`;
       weak.slice(0, 3).forEach((w: any) => {
         msg += `• <b>${escapeHtml(w.topic)}</b> (${w.successRate}% pass rate across ${w.totalAttempts} attempts)\n`;
@@ -662,13 +701,15 @@ async function startRegistration(
   chatId: number | string,
   fromId: string,
   isGroupChat: boolean,
-  candidateName?: string
+  candidateName?: string,
+  classId?: string
 ) {
   const webUrl = getWebUrl();
   const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
   await serverStore.setRegistrationSessionAsync(sKey, {
     step: 'waiting_name',
     name: candidateName && candidateName !== 'Coder' ? candidateName : undefined,
+    classId,
     updatedAt: Date.now(),
   });
 
@@ -700,7 +741,7 @@ async function sendConfirmationCard(chatId: number | string, session: Registrati
   const ageText = session.age ? `${session.age} years old` : 'Not specified';
 
   const classes = serverStore.getClassrooms();
-  const targetClass = classes[0];
+  const targetClass = classes.find((c) => c.id === session.classId) || classes[0];
 
   const msg =
     `📋 <b>Classroom Enrollment Confirmation</b>\n\n` +
@@ -751,6 +792,11 @@ async function finalizeRegistration(
     return;
   }
 
+  if (!isTeacherCaller && !session.classId) {
+    await sendCodeNeededMsg(chatId);
+    return;
+  }
+
   const existingStudents = serverStore.getStudents();
   const already = existingStudents.find(
     (s) => s.codeforcesHandle.toLowerCase() === session.codeforcesHandle!.toLowerCase()
@@ -766,7 +812,7 @@ async function finalizeRegistration(
   }
 
   const classes = serverStore.getClassrooms();
-  const targetClass = classes[0];
+  const targetClass = classes.find((c) => c.id === session.classId) || classes[0];
 
   try {
     const newStudent = await serverStore.addStudent({
@@ -860,8 +906,9 @@ async function sendJoinGuideMsg(chatId: number | string, isGroupChat: boolean) {
     `<b>Option 1: Guided Chat Registration (Recommended)</b>\n` +
     `Tap <b>📝 Start Registration Now</b> below to enter Name, Handle/Link, and Age.\n\n` +
     `<b>Option 2: 1-Line Command</b>\n` +
-    `Send: <code>/join &lt;handle_or_link&gt; [Full Name] [Age]</code>\n` +
-    `<i>Example:</i> <code>/join tourist Gennady Korotkevich 29</code>\n\n` +
+    `Send: <code>/join &lt;class_code&gt; &lt;handle_or_link&gt; [Full Name] [Age]</code>\n` +
+    `<i>Example:</i> <code>/join CLASSCODE tourist Gennady Korotkevich 29</code>\n` +
+    `Your teacher gives you the class code.\n\n` +
     `<b>Option 3: 1-Click Web Portal</b>\n` +
     `Visit: <a href="${escapeHtml(webUrl)}/join">${escapeHtml(webUrl)}/join</a>`;
 
@@ -994,7 +1041,7 @@ export async function POST(req: Request) {
         !botConfig.adminIds.includes(fromId)
       ) {
         const nextAdmins = Array.from(new Set([...botConfig.adminIds, fromId]));
-        await serverStore.saveBotConfig({ adminIds: nextAdmins });
+        await serverStore.saveBotConfig({ adminIds: nextAdmins }).catch(() => {}); // logged; must not stop the bot
         if (!mergedAdminIds.includes(fromId)) mergedAdminIds.push(fromId);
       }
 
@@ -1005,9 +1052,6 @@ export async function POST(req: Request) {
             fromUsername &&
             s.telegramUsername &&
             s.telegramUsername.toLowerCase() === fromUsername.toLowerCase()
-        ) ||
-        students.find(
-          (s) => fromUsername && s.codeforcesHandle.toLowerCase() === fromUsername.toLowerCase()
         ) ||
         null;
 
@@ -1028,15 +1072,16 @@ export async function POST(req: Request) {
         await resolveIdentity(cb.from, cb.message?.chat);
       const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
 
-      if (data === 'cb_register_start') {
+      if (await refuseAction(chatId, data.split(':')[0], isTeacher, Boolean(enrolledStudent) || botConfig.groupIds.includes(String(chatId)))) {
         await answerCallbackQuery(callbackId);
-        await startRegistration(chatId, fromId, isGroupChat, firstName);
+      } else if (data === 'cb_register_start' || data === 'cb_reg_restart') {
+        await answerCallbackQuery(callbackId);
+        const classId = await findInvitedClass(sKey, fromId);
+        if (isTeacher || classId) await startRegistration(chatId, fromId, isGroupChat, firstName, classId);
+        else await sendCodeNeededMsg(chatId);
       } else if (data === 'cb_reg_confirm') {
         await answerCallbackQuery(callbackId);
         await finalizeRegistration(chatId, fromId, fromUsername || undefined, isGroupChat, isTeacher);
-      } else if (data === 'cb_reg_restart') {
-        await answerCallbackQuery(callbackId);
-        await startRegistration(chatId, fromId, isGroupChat, firstName);
       } else if (data === 'cb_reg_cancel') {
         await answerCallbackQuery(callbackId, 'Registration canceled');
         await serverStore.clearRegistrationSessionAsync(sKey);
@@ -1149,7 +1194,7 @@ export async function POST(req: Request) {
         const [, probCode, lvlStr] = data.split(':');
         const level = (Math.min(3, Math.max(1, parseInt(lvlStr || '1', 10) || 1)) as 1 | 2 | 3);
         await answerCallbackQuery(callbackId);
-        const contextText = await buildAIClassroomContext();
+        const contextText = await buildAIClassroomContext(isTeacher);
         const hintRes = await buildProblemHint(probCode, level, contextText);
         const keyboard = hintRes.hasNext
           ? {
@@ -1211,6 +1256,17 @@ export async function POST(req: Request) {
     const { fromId, fromUsername, firstName, isGroupChat, isTeacher, enrolledStudent } =
       await resolveIdentity(message.from, message.chat);
     const sKey = sessionKeyFor(chatId, fromId, isGroupChat);
+
+    const isMember = Boolean(enrolledStudent) || botConfig.groupIds.includes(String(chatId));
+    if (await refuseAction(chatId, command, isTeacher, isMember)) return NextResponse.json({ ok: true });
+
+    // Reports on a named student are for the teacher or that student
+    const asksForOther =
+      Boolean(args[0]) && args[0].replace(/^@/, '').toLowerCase() !== enrolledStudent?.codeforcesHandle.toLowerCase();
+    if (!isTeacher && asksForOther && ['/progress', '/coach', '/recommend'].includes(command)) {
+      await sendHtmlMessage(chatId, `🚫 You can only see your own report. Send <code>${escapeHtml(command)}</code> without a handle.`);
+      return NextResponse.json({ ok: true });
+    }
 
     // 1. Cancel Active Registration
     if (command === '/cancel') {
@@ -1560,7 +1616,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       const parsed = normalizeProblemCode(target);
-      const contextText = await buildAIClassroomContext();
+      const contextText = await buildAIClassroomContext(isTeacher);
       const hintRes = await buildProblemHint(parsed ? parsed.key : target, 1, contextText);
       await sendHtmlMessage(
         chatId,
@@ -1863,7 +1919,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
 
-      const matched = students.find(
+      const matched = isTeacher && students.find(
         (s) => s.codeforcesHandle.toLowerCase() === handle.toLowerCase()
       );
       if (matched && matched.stats) {
@@ -1903,11 +1959,20 @@ export async function POST(req: Request) {
     const isRegisterCommand = command === '/register';
     const isAddCommand = ['/add', '/addstudent'].includes(command);
     const isJoinCommand = ['/join', '/enroll'].includes(command);
-    const isProfileUrl = text.includes('codeforces.com/profile/');
+    const isProfileUrl = text.includes('codeforces.com/profile/') && (isTeacher || command.startsWith('/'));
 
     if (isRegisterCommand || isAddCommand || isJoinCommand || isProfileUrl) {
+      let invitedClassId: string | undefined;
+      if (!isTeacher) {
+        // The code comes first: /join CLASSCODE handle name
+        invitedClassId = await findInvitedClass(sKey, fromId, args.shift());
+        if (!invitedClassId) {
+          await sendCodeNeededMsg(chatId);
+          return NextResponse.json({ ok: true });
+        }
+      }
       if ((isRegisterCommand || isJoinCommand) && args.length === 0 && !isProfileUrl) {
-        await startRegistration(chatId, fromId, isGroupChat, firstName);
+        await startRegistration(chatId, fromId, isGroupChat, firstName, invitedClassId);
         return NextResponse.json({ ok: true });
       }
 
@@ -1939,7 +2004,7 @@ export async function POST(req: Request) {
       const rawHandle = handleCandidate.replace(/^@/, '').trim();
 
       if (!rawHandle) {
-        await startRegistration(chatId, fromId, isGroupChat, firstName);
+        await startRegistration(chatId, fromId, isGroupChat, firstName, invitedClassId);
         return NextResponse.json({ ok: true });
       }
 
@@ -2002,6 +2067,7 @@ export async function POST(req: Request) {
           age: ageCandidate,
           cfUser: u,
           solvedCount,
+          classId: invitedClassId,
           updatedAt: Date.now(),
         };
         await serverStore.setRegistrationSessionAsync(sKey, session);
@@ -2051,10 +2117,15 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!isTeacher && !isMember) {
+      await sendHtmlMessage(chatId, deterministicAIFallback(aiPrompt, webUrl, false));
+      return NextResponse.json({ ok: true });
+    }
+
     await sendHtmlMessage(chatId, `🧠 <b>Thinking...</b>`);
-    const contextText = await buildAIClassroomContext();
+    const contextText = await buildAIClassroomContext(isTeacher);
     const aiReply = await callClassroomAI(aiPrompt, contextText, () =>
-      deterministicAIFallback(aiPrompt, webUrl)
+      deterministicAIFallback(aiPrompt, webUrl, isTeacher)
     );
     await sendHtmlMessage(chatId, aiReply);
     return NextResponse.json({ ok: true });

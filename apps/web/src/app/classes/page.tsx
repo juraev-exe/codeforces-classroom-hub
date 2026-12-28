@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   GraduationCap,
   Plus,
@@ -24,16 +25,12 @@ export default function ClassesPage() {
   const [descInput, setDescInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const shouldReduceMotion = useReducedMotion();
 
-  function copyJoinLink(classId?: string) {
-    if (typeof window !== 'undefined') {
-      const url = classId
-        ? `${window.location.origin}/join?classId=${classId}`
-        : `${window.location.origin}/join`;
-      navigator.clipboard.writeText(url);
-      setCopiedId(classId || 'all');
-      setTimeout(() => setCopiedId(null), 2500);
-    }
+  function copyJoinLink(c: Classroom) {
+    navigator.clipboard.writeText(`${window.location.origin}/join?code=${c.joinCode}`);
+    setCopiedId(c.id);
+    setTimeout(() => setCopiedId(null), 2500);
   }
 
   async function loadClasses() {
@@ -91,8 +88,8 @@ export default function ClassesPage() {
                 {classes.length} active classrooms
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-              <GraduationCap className="w-7 h-7 text-blue-400" />
+            <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight flex items-center gap-2.5">
+              <GraduationCap className="w-6 h-6 text-zinc-400" strokeWidth={1.5} />
               Classrooms &amp; Student Groups
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
@@ -101,24 +98,6 @@ export default function ClassesPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => copyJoinLink()}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 glass-pill hover:bg-white/[0.08] text-zinc-200 hover:text-white rounded-xl text-xs font-semibold border border-white/10"
-              title="Copy student join link"
-            >
-              {copiedId === 'all' ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span className="text-emerald-400">Join Link Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="w-4 h-4 text-blue-400" />
-                  <span>Copy Join Link</span>
-                </>
-              )}
-            </button>
-
             <button
               onClick={() => setIsModalOpen(true)}
               className="flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-sm w-fit"
@@ -162,9 +141,12 @@ export default function ClassesPage() {
                 <p className="text-xs text-zinc-400 mt-2.5 line-clamp-2 leading-relaxed">
                   {c.description || 'No description provided.'}
                 </p>
+                <p className="text-xs text-zinc-400 mt-2.5">
+                  Class code: <span className="font-mono font-semibold text-white select-all">{c.joinCode || 'set the teacher key first'}</span>
+                </p>
               </div>
 
-              <div className="pt-4 border-t border-white/[0.06] flex items-center gap-2.5">
+              <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-2.5">
                 <Link
                   href={`/leaderboard?classId=${c.id}`}
                   className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-semibold text-zinc-200 transition active:scale-[0.98]"
@@ -180,15 +162,35 @@ export default function ClassesPage() {
                   Analytics
                 </Link>
                 <button
-                  onClick={() => copyJoinLink(c.id)}
+                  onClick={() => copyJoinLink(c)}
                   title="Copy direct invite link for this classroom"
-                  className="px-3 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-semibold text-zinc-300 hover:text-white flex items-center justify-center gap-1.5"
+                  className="px-3 py-2.5 rounded-lg glass-pill text-xs font-medium text-zinc-300 hover:text-white flex items-center justify-center gap-1.5"
                 >
-                  {copiedId === c.id ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Link2 className="w-3.5 h-3.5 text-blue-400" />
-                  )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {copiedId === c.id ? (
+                      <motion.span
+                        key="copied"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                        className="inline-flex"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.5} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="link"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                        className="inline-flex"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                   <span>{copiedId === c.id ? 'Copied' : 'Invite'}</span>
                 </button>
               </div>

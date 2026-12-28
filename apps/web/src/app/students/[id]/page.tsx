@@ -172,7 +172,7 @@ export default function StudentDetailPage() {
         setDiagnostic(res.aiDiagnostic);
       } else {
         // Defensive fallback if endpoint returned student without embedded diagnostic
-        fetch(`/api/ai/coach?studentId=${encodeURIComponent(id)}`)
+        fetch(`/api/ai/coach?studentId=${encodeURIComponent(id)}`, { headers: getAuthHeaders() })
           .then((r) => (r.ok ? r.json() : null))
           .then((coachJson) => {
             if (coachJson?.diagnostic) {

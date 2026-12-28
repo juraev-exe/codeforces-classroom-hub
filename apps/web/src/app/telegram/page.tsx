@@ -79,7 +79,7 @@ export default function TelegramBotPage() {
       });
       const data = await res.json();
       if (data.success) {
-        triggerStatus('success', 'Ping notification dispatched successfully to Telegram!');
+        triggerStatus('success', 'Ping notification sent to Telegram');
       } else {
         triggerStatus('error', data.error || 'Failed to dispatch test notification');
       }
@@ -232,8 +232,8 @@ export default function TelegramBotPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    isWebhookConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  className={`w-2 h-2 rounded-full ${
+                    isWebhookConnected ? 'bg-emerald-500' : 'bg-amber-400'
                   }`}
                 />
                 <h2 className="text-base font-semibold text-white tracking-tight">
@@ -329,7 +329,7 @@ export default function TelegramBotPage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 <h2 className="text-base font-semibold text-white tracking-tight">
                   24/7 Automated Classroom Scheduler
                 </h2>

@@ -43,6 +43,12 @@ export async function fetchApi<T>(path: string, options?: RequestInit): Promise<
     cache: 'no-store',
   });
 
+  // Signed out by the server: expired, reset, or taken off the list
+  if (res.status === 401 && authHeader.Authorization && typeof window !== 'undefined') {
+    localStorage.removeItem('cf_hub_token');
+    window.location.href = '/login';
+  }
+
   if (!res.ok) {
     let errorMsg = `API error: ${res.status}`;
     try {

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Code2,
   Search,
@@ -19,7 +20,7 @@ import {
   ArrowUpRight,
   BookOpen,
 } from 'lucide-react';
-import solvedProblemsData from '@/data/solved_problems.json';
+import { fetchApi } from '@/lib/api';
 
 interface SolvedProblem {
   id: string;
@@ -37,13 +38,23 @@ interface SolvedProblem {
   codeContent: string;
 }
 
-const solvedProblems = solvedProblemsData as SolvedProblem[];
-
 export default function SolutionsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedProblem, setSelectedProblem] = useState<SolvedProblem | null>(null);
   const [copied, setCopied] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+  const [solvedProblems, setSolvedProblems] = useState<SolvedProblem[]>([]);
+  const [status, setStatus] = useState<string | null>('Loading solutions...');
+
+  useEffect(() => {
+    fetchApi<SolvedProblem[]>('/api/solutions')
+      .then((data) => {
+        setSolvedProblems(data);
+        setStatus(null);
+      })
+      .catch((err) => setStatus(`Could not load the solutions: ${err.message}`));
+  }, []);
 
   // Filter solutions
   const filteredProblems = useMemo(() => {
@@ -66,7 +77,7 @@ export default function SolutionsPage() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [solvedProblems, searchQuery, selectedCategory]);
 
   const stats = useMemo(() => {
     const total = solvedProblems.length;
@@ -75,7 +86,7 @@ export default function SolutionsPage() {
     const leetcode = solvedProblems.filter((p) => p.platform === 'LeetCode').length;
     const acmp = solvedProblems.filter((p) => p.platform === 'ACMP').length;
     return { total, beginner, contests, leetcode, acmp };
-  }, []);
+  }, [solvedProblems]);
 
   function handleCopy(text: string) {
     navigator.clipboard.writeText(text);
@@ -93,29 +104,28 @@ export default function SolutionsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 glass-panel border border-white/[0.08] shadow-2xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="rounded-2xl p-6 sm:p-8 glass-panel">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Verified Solved Archive</span>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Verified solved archive</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">
               C++ Practice Solutions Library
             </h1>
             <p className="text-sm text-zinc-400 max-w-2xl">
-              Curated repository of tested C++ solutions across Codeforces Beginner 100, competitive contest rounds, and LeetCode problems from <code className="text-zinc-300 font-mono text-xs bg-white/[0.05] px-1.5 py-0.5 rounded">Basics-projects</code>.
+              Curated repository of tested C++ solutions across Codeforces Beginner 100, contest rounds, and LeetCode problems from <code className="text-zinc-300 font-mono text-xs bg-white/[0.05] px-1.5 py-0.5 rounded">Basics-projects</code>.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <Link
               href="/analytics"
-              className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-zinc-200 text-xs font-semibold border border-white/10 flex items-center gap-2 transition"
+              className="px-4 py-2 rounded-lg glass-pill text-zinc-200 text-xs font-medium flex items-center gap-2"
             >
-              <span>View Analytics</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" />
+              <span>View analytics</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
             </Link>
           </div>
         </div>
@@ -123,40 +133,40 @@ export default function SolutionsPage() {
 
       {/* KPI Stats Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="glass-panel p-4 rounded-2xl border border-white/[0.08] space-y-1">
+        <div className="glass-panel p-5 rounded-2xl space-y-1.5">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
-            <span>Total Solved</span>
-            <Code2 className="w-4 h-4 text-emerald-400" />
+            <span>Total solved</span>
+            <Code2 className="w-4 h-4 text-zinc-500" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl font-black text-white font-mono">{stats.total}</div>
-          <div className="text-[11px] text-zinc-500">Across all platforms</div>
+          <div className="text-3xl font-medium text-white tabular-nums">{stats.total}</div>
+          <div className="text-xs text-zinc-500">Across all platforms</div>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-white/[0.08] space-y-1">
+        <div className="glass-panel p-5 rounded-2xl space-y-1.5">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
             <span>CF Beginner 100</span>
-            <BookOpen className="w-4 h-4 text-blue-400" />
+            <BookOpen className="w-4 h-4 text-zinc-500" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl font-black text-blue-400 font-mono">{stats.beginner}</div>
-          <div className="text-[11px] text-zinc-500">Standard practice list</div>
+          <div className="text-3xl font-medium text-white tabular-nums">{stats.beginner}</div>
+          <div className="text-xs text-zinc-500">Standard practice list</div>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-white/[0.08] space-y-1">
+        <div className="glass-panel p-5 rounded-2xl space-y-1.5">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
-            <span>Contest Rounds</span>
-            <Flame className="w-4 h-4 text-amber-400" />
+            <span>Contest rounds</span>
+            <Flame className="w-4 h-4 text-zinc-500" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl font-black text-amber-400 font-mono">{stats.contests}</div>
-          <div className="text-[11px] text-zinc-500">Div 2/3 contest solves</div>
+          <div className="text-3xl font-medium text-white tabular-nums">{stats.contests}</div>
+          <div className="text-xs text-zinc-500">Div 2/3 contest solves</div>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-white/[0.08] space-y-1">
+        <div className="glass-panel p-5 rounded-2xl space-y-1.5">
           <div className="flex items-center justify-between text-zinc-400 text-xs">
-            <span>LeetCode & ACMP</span>
-            <Award className="w-4 h-4 text-purple-400" />
+            <span>LeetCode and ACMP</span>
+            <Award className="w-4 h-4 text-zinc-500" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl font-black text-purple-400 font-mono">{stats.leetcode + stats.acmp}</div>
-          <div className="text-[11px] text-zinc-500">{stats.leetcode} LC &bull; {stats.acmp} ACMP</div>
+          <div className="text-3xl font-medium text-white tabular-nums">{stats.leetcode + stats.acmp}</div>
+          <div className="text-xs text-zinc-500 tabular-nums">{stats.leetcode} LC &middot; {stats.acmp} ACMP</div>
         </div>
       </div>
 
@@ -206,25 +216,25 @@ export default function SolutionsPage() {
         {filteredProblems.map((prob) => (
           <div
             key={prob.relativePath}
-            className="glass-panel p-4 rounded-2xl border border-white/[0.08] hover:border-emerald-500/30 transition-all hover:-translate-y-0.5 space-y-3 group flex flex-col justify-between"
+            className="glass-panel p-5 rounded-2xl hover:border-white/[0.14] transition-colors space-y-3 group flex flex-col justify-between"
           >
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/[0.06] text-zinc-200 border border-white/10">
+                <span className="inline-flex items-center gap-1 text-xs font-mono font-medium px-2 py-0.5 rounded bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
                   {prob.code || prob.index || prob.platform}
                 </span>
 
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border ${getRatingBadge(
+                  className={`text-xs font-mono tabular-nums px-2 py-0.5 rounded border ${getRatingBadge(
                     prob.rating
                   )}`}
                 >
-                  ★ {prob.rating}
+                  {prob.rating}
                 </span>
               </div>
 
               <div>
-                <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition line-clamp-1">
+                <h3 className="text-sm font-medium text-white group-hover:text-zinc-100 transition-colors line-clamp-1">
                   {prob.title}
                 </h3>
                 <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
@@ -260,7 +270,8 @@ export default function SolutionsPage() {
         ))}
       </div>
 
-      {filteredProblems.length === 0 && (
+      {status && <p role="status" className="py-12 text-center text-sm text-zinc-400">{status}</p>}
+      {!status && filteredProblems.length === 0 && (
         <div className="text-center py-12 glass-panel rounded-3xl border border-white/[0.08] text-zinc-500 space-y-2">
           <Code2 className="w-8 h-8 mx-auto text-zinc-600" />
           <p className="text-sm font-semibold text-zinc-400">No solutions found matching "{searchQuery}"</p>
@@ -298,19 +309,35 @@ export default function SolutionsPage() {
                 <button
                   type="button"
                   onClick={() => handleCopy(selectedProblem.codeContent)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 text-xs font-semibold transition border border-white/10 active:scale-95"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 text-xs font-medium border border-white/10"
                 >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span className="text-emerald-300">Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Code</span>
-                    </>
-                  )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {copied ? (
+                      <motion.span
+                        key="copied"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.5} />
+                        <span className="text-emerald-300">Copied</span>
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="copy"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        <span>Copy code</span>
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </button>
 
                 {selectedProblem.url && (

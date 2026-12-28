@@ -39,7 +39,7 @@ export function AppleGlassCard({
   return (
     <Component
       className={cn(
-        'relative rounded-[22px] border border-white/[0.08] border-t-white/[0.16]',
+        'relative rounded-2xl',
         materialClass,
         PADDING_MAP[padding],
         className
