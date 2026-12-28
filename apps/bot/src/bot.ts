@@ -35,10 +35,8 @@ const bot = new Telegraf(token || 'dummy_token');
 const notifiedContests = new Set<string>();
 
 function isTeacherCtx(ctx: any): boolean {
-  const fromId = String(ctx.from?.id || '').trim();
-  if (fromId && adminIds.includes(fromId)) {
-    return true;
-  }
+  // Anyone can take a free Telegram username, so it only counts while no teacher ID is set
+  if (adminIds.length > 0) return adminIds.includes(String(ctx.from?.id || '').trim());
   const fromUsername = String(ctx.from?.username || '')
     .replace(/^@/, '')
     .trim()
@@ -64,7 +62,9 @@ function normalizeEndpoint(endpoint: string): string {
 
 async function apiGet<T>(endpoint: string): Promise<T> {
   const norm = normalizeEndpoint(endpoint);
-  const res = await fetch(`${apiUrl}${norm}`);
+  const res = await fetch(`${apiUrl}${norm}`, {
+    headers: adminAuthToken ? { Authorization: `Bearer ${adminAuthToken}` } : {},
+  });
   if (!res.ok) {
     const errorText = await res.text();
     let parsed: any;
@@ -101,6 +101,15 @@ async function apiPost<T>(endpoint: string, body: any): Promise<T> {
 bot.catch((err: any, ctx) => {
   console.error(`❌ Telegraf error for update ${ctx.updateType}:`, err?.message || err);
   ctx.reply('⚠️ Something went wrong processing your request. Please try again.').catch(() => {});
+});
+
+// This bot reads and changes the class as the teacher, so everyone else gets contest information only
+const PUBLIC_ACTIONS = new Set(['/start', '/help', '/next', '/contests', '/rating', 'cb_next']);
+bot.use((ctx: any, next) => {
+  const text: string = ctx.message?.text || '';
+  const action = ctx.callbackQuery?.data || text.split(/[\s@]/)[0].toLowerCase();
+  if (isTeacherCtx(ctx) || PUBLIC_ACTIONS.has(action)) return next();
+  if (ctx.callbackQuery || text.startsWith('/')) return ctx.reply('🚫 Only the teacher can use this. Please open the class website.');
 });
 
 // Shared message responders (used by both slash commands and inline callbacks)

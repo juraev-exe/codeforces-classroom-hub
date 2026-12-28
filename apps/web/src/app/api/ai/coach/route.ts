@@ -5,14 +5,15 @@ import { diagnoseClassroom, diagnoseStudent } from '@/lib/ai-coach/ai-coach.serv
 
 export const dynamic = 'force-dynamic';
 
-// Paid AI (useLLM) is for the teacher only. The free built-in diagnostics stay public.
+// Reports on named students, and can spend the paid AI credit: teacher only
 export async function GET(req: Request) {
+  const authError = requireAuth(req);
+  if (authError) return authError;
+
   try {
     const { searchParams } = new URL(req.url);
     const target = (searchParams.get('studentId') || searchParams.get('handle') || '').trim();
     const useLLM = searchParams.get('useLLM') === 'true';
-    const authError = useLLM ? requireAuth(req) : null;
-    if (authError) return authError;
     await serverStore.syncFromSupabase().catch(() => {});
 
     if (target) {
@@ -52,6 +53,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const authError = requireAuth(req);
+  if (authError) return authError;
+
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -67,8 +71,6 @@ export async function POST(req: Request) {
       .replace(/^@/, '')
       .trim();
     const useLLM = body.useLLM !== false;
-    const authError = useLLM ? requireAuth(req) : null;
-    if (authError) return authError;
     await serverStore.syncFromSupabase().catch(() => {});
 
     if (target) {

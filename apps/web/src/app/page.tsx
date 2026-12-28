@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Trophy,
   Users,
@@ -25,6 +25,7 @@ import {
   Target,
   Tag,
   XCircle,
+  X,
   Timer,
   AlertTriangle,
   Crown,
@@ -120,6 +121,7 @@ export default function DashboardPage() {
   const [ratingFilter, setRatingFilter] = useState<string>('all');
   const [copiedProblemKey, setCopiedProblemKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'feed' | 'grouped'>('feed');
+  const shouldReduceMotion = useReducedMotion();
 
   // Add student modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -129,15 +131,6 @@ export default function DashboardPage() {
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [addSubmitting, setAddSubmitting] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const [inviteCopied, setInviteCopied] = useState(false);
-
-  function handleCopyInviteLink() {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    const inviteUrl = `${origin}/join`;
-    navigator.clipboard.writeText(inviteUrl);
-    setInviteCopied(true);
-    setTimeout(() => setInviteCopied(false), 3000);
-  }
 
   function copyProblemCode(contestId?: number | null, index?: string) {
     if (!contestId || !index) return;
@@ -462,9 +455,9 @@ export default function DashboardPage() {
                       {teacher.name || teacher.handle}
                     </span>
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full border ${getRankBadgeClass(
+                      className={`text-xs px-2 py-0.5 rounded-md border ${getRankBadgeClass(
                         teacher.rank
-                      )} font-semibold uppercase tracking-wide`}
+                      )} font-medium`}
                     >
                       {teacher.rank}
                     </span>
@@ -508,24 +501,14 @@ export default function DashboardPage() {
 
           {/* Primary CTA + Secondary Glass Controls */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={handleCopyInviteLink}
+            <Link
+              href="/classes"
               className="inline-flex items-center gap-2 px-3.5 py-2.5 glass-pill text-zinc-200 hover:text-white rounded-[12px] text-xs font-medium"
-              title="Copy link for students to join this classroom"
+              title="Each class has its own invite link and code"
             >
-              {inviteCopied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400 font-semibold">Join Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Copy Join Link</span>
-                </>
-              )}
-            </button>
+              <Link2 className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Invite Students</span>
+            </Link>
 
             <button
               type="button"
@@ -552,12 +535,20 @@ export default function DashboardPage() {
         </div>
       </AppleGlassCard>
 
-      {syncMsg && (
-        <div className="px-4 py-3 rounded-[14px] bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{syncMsg}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {syncMsg && (
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ duration: shouldReduceMotion ? 0.12 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+            className="px-4 py-3 rounded-xl bg-[#0f1f18] border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+            <span>{syncMsg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* 4 Hero KPI Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1055,10 +1046,10 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setProblemSearch('')}
-                  className="absolute right-2.5 top-2 text-zinc-500 hover:text-zinc-200 text-xs"
+                  className="absolute right-2.5 top-2 text-zinc-500 hover:text-zinc-200"
                   aria-label="Clear search"
                 >
-                  ✕
+                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                 </button>
               )}
             </div>
@@ -1201,11 +1192,31 @@ export default function DashboardPage() {
                               title={`Copy ${problemCode}`}
                               className="opacity-0 group-hover:opacity-100 p-1 text-zinc-500 hover:text-white transition-opacity"
                             >
-                              {isCopied ? (
-                                <Check className="w-3 h-3 text-emerald-400" />
-                              ) : (
-                                <Copy className="w-3 h-3" />
-                              )}
+                              <AnimatePresence mode="wait" initial={false}>
+                                {isCopied ? (
+                                  <motion.span
+                                    key="check"
+                                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                                    transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                                    className="inline-flex"
+                                  >
+                                    <Check className="w-3 h-3 text-emerald-400" strokeWidth={1.5} />
+                                  </motion.span>
+                                ) : (
+                                  <motion.span
+                                    key="copy"
+                                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                                    transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                                    className="inline-flex"
+                                  >
+                                    <Copy className="w-3 h-3" strokeWidth={1.5} />
+                                  </motion.span>
+                                )}
+                              </AnimatePresence>
                             </button>
                           </div>
                         </td>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { readStudentToken, requireAuth } from '@/lib/auth';
+import { errorResponse } from '@/lib/members';
 import { serverStore, type AppSettings } from '@/lib/server-store';
 import { parseIdList } from '@/lib/telegram-utils';
 
@@ -41,13 +42,14 @@ export async function GET(req: Request) {
   const authError = requireAuth(req);
   if (authError) {
     // A rejected credential is an error; no credential at all is a visitor
-    if (req.headers.get('authorization')) return authError;
+    if (req.headers.get('authorization') && !readStudentToken(req)) return authError;
+    await serverStore.getBotConfig();
     return NextResponse.json({ settings: visitorSettings(serverStore.getSettings()) });
   }
 
   try {
-    const rawSettings = serverStore.getSettings();
     const botConfig = await serverStore.getBotConfig();
+    const rawSettings = serverStore.getSettings();
     const mergedAdminIds = Array.from(
       new Set([
         ...parseIdList(rawSettings.telegramAdminIds),
@@ -91,9 +93,14 @@ export async function POST(req: Request) {
       }
     }
 
-    if (typeof updates.telegramAdminIds === 'string') {
-      await serverStore.saveBotConfig({ adminIds: parseIdList(updates.telegramAdminIds) });
-    }
+    // Vercel's disk is temporary, so settings are kept in the database. Secrets are not copied
+    // there: on Vercel they belong in the environment variables.
+    const { telegramBotToken, cfApiKey, cfApiSecret, ...saved } = updates;
+    const { settings: before } = await serverStore.getBotConfig();
+    await serverStore.saveBotConfig({
+      settings: { ...before, ...saved },
+      ...(typeof updates.telegramAdminIds === 'string' && { adminIds: parseIdList(updates.telegramAdminIds) }),
+    });
 
     const updated = serverStore.updateSettings(updates);
     return NextResponse.json({
@@ -102,7 +109,7 @@ export async function POST(req: Request) {
       health: publicHealth(),
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to save settings' }, { status: 500 });
+    return errorResponse(err);
   }
 }
 

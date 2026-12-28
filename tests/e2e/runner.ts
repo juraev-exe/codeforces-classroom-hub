@@ -39,6 +39,9 @@ const capturedTelegramCalls: CapturedTelegramCall[] = [];
 const capturedSupabaseCalls: { method: string; url: string; apikey: string | null }[] = [];
 let supabaseStudents: any[] = [];
 let supabaseRejectsWrites = false;
+let supabaseStateDown = false;
+const supabaseState = new Map<string, any>();
+let googleKeys: any[] = [];
 const originalFetch = globalThis.fetch;
 
 function installOfflineNetworkMock() {
@@ -47,6 +50,8 @@ function installOfflineNetworkMock() {
   process.env.TEACHER_CF_HANDLE = 'AbubakrJ';
   process.env.TELEGRAM_WEBHOOK_SECRET = 'e2e_webhook_secret';
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_e2e';
+  // Tiers 1-5 test behaviour, not access. The Security section turns sign-in back on with withEnv.
+  process.env.REQUIRE_AUTH = 'false';
   delete process.env.GEMINI_API_KEY;
   delete process.env.GOOGLE_API_KEY;
   delete process.env.OPENAI_API_KEY;
@@ -94,7 +99,7 @@ function installOfflineNetworkMock() {
 
     if (url.includes('codeforces.com/api/user.info')) {
       const handle = new URL(url).searchParams.get('handles');
-      return new Response(JSON.stringify({ status: 'OK', result: handle === 'fresh_kid' ? [{ handle }] : [] }), {
+      return new Response(JSON.stringify({ status: 'OK', result: handle?.startsWith('fresh_kid') ? [{ handle }] : [] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -105,6 +110,10 @@ function installOfflineNetworkMock() {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
+    }
+
+    if (url === 'https://www.googleapis.com/oauth2/v3/certs') {
+      return new Response(JSON.stringify({ keys: googleKeys }), { status: 200 });
     }
 
     // Mock Supabase REST calls offline so E2E never mutates or hangs on cloud DB
@@ -124,6 +133,14 @@ function installOfflineNetworkMock() {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      if (method === 'POST' && url.includes('/students')) {
+        const added = JSON.parse(String(init?.body));
+        if (supabaseStudents.some((s) => s.id === added.id || s.codeforces_handle === added.codeforces_handle)) {
+          return new Response(JSON.stringify({ code: '23505', message: 'duplicate key value' }), { status: 409 });
+        }
+        supabaseStudents = [...supabaseStudents, added];
+      }
+      if (url.includes('/telegram_state')) return mockStateTable(new URL(url), method, init);
       return new Response(JSON.stringify([]), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -132,6 +149,35 @@ function installOfflineNetworkMock() {
 
     return originalFetch(input, init);
   }) as typeof fetch;
+}
+
+/** Behaves like the telegram_state table: key is the primary key. */
+function mockStateTable(url: URL, method: string, init?: RequestInit): Response {
+  const json = (body: any, status = 200) =>
+    new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  if (supabaseStateDown) return json({ code: '57014', message: 'database is down' }, 500);
+  if (method === 'POST') {
+    const rows = [JSON.parse(String(init?.body))].flat();
+    const upsert = url.searchParams.has('on_conflict');
+    if (!upsert && rows.some((r) => supabaseState.has(r.key))) {
+      return json({ code: '23505', message: 'duplicate key value' }, 409);
+    }
+    for (const r of rows) supabaseState.set(r.key, r.value);
+    return json(null, 201);
+  }
+  const filter = url.searchParams.get('key') || '';
+  const matches = (key: string) => {
+    if (filter.startsWith('eq.')) return key === filter.slice(3);
+    if (filter.startsWith('like.')) return key.startsWith(filter.slice(5).replace(/[%*]$/, ''));
+    if (filter.startsWith('in.')) return filter.slice(4, -1).split(',').some((k) => k.replace(/^"|"$/g, '') === key);
+    throw new Error(`Unexpected telegram_state filter: ${filter}`);
+  };
+  const found = [...supabaseState].filter(([key]) => matches(key));
+  if (method === 'DELETE') {
+    for (const [key] of found) supabaseState.delete(key);
+    return json(null, 204);
+  }
+  return json(found.map(([key, value]) => ({ key, value })));
 }
 
 function makeTelegramUpdate(text: string, overrides?: { fromId?: number; username?: string; firstName?: string; secret?: string | null }) {
@@ -613,7 +659,7 @@ async function main() {
     for (const bad of ['%', '*', '_']) assert.equal(await serverStore.deleteStudent(bad), false);
     assert.equal(capturedSupabaseCalls.filter((c) => c.method === 'DELETE').length, 0);
     assert.equal(await serverStore.deleteStudent('student-1'), true);
-    const del = capturedSupabaseCalls.filter((c) => c.method === 'DELETE');
+    const del = capturedSupabaseCalls.filter((c) => c.method === 'DELETE' && c.url.includes('/students'));
     assert.equal(del.length, 1);
     assert.ok(del[0].url.includes('codeforces_handle=eq.a_b'), del[0].url);
     assert.deepEqual(serverStore.getStudents().map((s) => s.codeforcesHandle), ['axb']);
@@ -699,15 +745,16 @@ async function main() {
   console.log('\n--- Security ---');
 
   const settingsRoute = await import('../../apps/web/src/app/api/settings/route');
-  const studentsRoute = await import('../../apps/web/src/app/api/students/route');
-  const studentDetailRoute = await import('../../apps/web/src/app/api/students/detail/route');
   const webhookRoute = await import('../../apps/web/src/app/api/telegram/webhook/route');
   const cronRoute = await import('../../apps/web/src/app/api/telegram/cron/route');
 
   const ADMIN = 'test-admin-key-0123456789';
   const BASE = 'http://localhost:3000';
   const asAdmin = { Authorization: `Bearer ${ADMIN}` };
-  const AUTH_VARS = ['REQUIRE_AUTH', 'ADMIN_API_KEY', 'JWT_SECRET', 'CRON_SECRET', 'TELEGRAM_WEBHOOK_SECRET', 'VERCEL'];
+  const AUTH_VARS = [
+    'REQUIRE_AUTH', 'ADMIN_API_KEY', 'JWT_SECRET', 'CRON_SECRET', 'TELEGRAM_WEBHOOK_SECRET', 'VERCEL',
+    'GOOGLE_CLIENT_ID', 'TEACHER_EMAILS',
+  ];
   const withEnv = async (env: Record<string, string>, fn: () => Promise<void>) => {
     const saved = AUTH_VARS.map((k) => [k, process.env[k]] as const);
     for (const k of AUTH_VARS) delete process.env[k];
@@ -754,43 +801,6 @@ async function main() {
       assert.equal((await get({ Authorization: 'Bearer wrong' })).status, 401);
       assert.ok('telegramAdminIds' in (await (await get(asAdmin)).json()).settings);
     });
-  });
-
-  await runCase('Security', 'Private student fields are only shown to the teacher', async () => {
-    await hydrate([row('student-1', 'kid', 1000, { age: 12, telegram_chat_id: '555', telegram_username: 'kid_tg' })]);
-    await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
-      const read = async (headers = {}) => [
-        (await (await studentsRoute.GET(new Request(`${BASE}/api/students`, { headers }))).json())[0],
-        (await (await studentDetailRoute.GET(new Request(`${BASE}/api/students/detail?id=student-1`, { headers }))).json()).student,
-      ];
-      for (const s of await read()) {
-        assert.equal(s.codeforcesHandle, 'kid');
-        for (const k of ['age', 'telegramChatId', 'telegramUsername']) assert.equal(k in s, false, k);
-      }
-      for (const s of await read(asAdmin)) assert.equal(s.telegramUsername, 'kid_tg');
-    });
-  });
-
-  await runCase('Security', 'Public join cannot claim a Telegram identity', async () => {
-    await hydrate([row('student-1', 'someone', 1000)]);
-    const realAdd = serverStore.addStudent;
-    let received: any;
-    serverStore.addStudent = (async (d: any) => ((received = d), { id: 'x', ...d })) as any;
-    try {
-      await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
-        const res = await studentsRoute.POST(
-          new Request(`${BASE}/api/students`, {
-            method: 'POST',
-            body: JSON.stringify({ name: 'New', codeforcesHandle: 'newbie', classId: 'c', telegramChatId: '1', telegramUsername: 'victim' }),
-          })
-        );
-        assert.equal(res.status, 201);
-        assert.equal(received.telegramChatId, undefined);
-        assert.equal(received.telegramUsername, undefined);
-      });
-    } finally {
-      serverStore.addStudent = realAdd;
-    }
   });
 
   await runCase('Security', 'Forged Telegram updates cannot delete students', async () => {
@@ -872,17 +882,6 @@ async function main() {
       })
     );
     assert.equal(calls, 3);
-  });
-
-  await runCase('Security', 'Visitors still get the free built-in diagnostics', async () => {
-    await hydrate([row('student-1', 'someone', 1000)]);
-    const calls = await countPaidAiCalls(() =>
-      withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
-        assert.equal((await readCoach('?studentId=student-1')).status, 200);
-        assert.equal((await askCoach({ question: 'hi', useLLM: false })).status, 200);
-      })
-    );
-    assert.equal(calls, 0);
   });
 
   const signIn = async (key: string) => {
@@ -968,37 +967,6 @@ async function main() {
     }
   });
 
-  await runCase('Security', 'Public sign-ups are limited but the teacher is not', async () => {
-    await hydrate([row('student-1', 'someone', 1000)]);
-    const realAdd = serverStore.addStudent;
-    let added = 0;
-    serverStore.addStudent = (async (d: any) => (added++, { id: 'x', ...d })) as any;
-    const join = async (ip: string, headers = {}) =>
-      (await studentsRoute.POST(
-        new Request(`${BASE}/api/students`, {
-          method: 'POST',
-          headers: { 'x-real-ip': ip, ...headers },
-          body: JSON.stringify({ name: 'New', codeforcesHandle: 'newbie', classId: 'c' }),
-        })
-      )).status;
-    try {
-      await withEnv({ ADMIN_API_KEY: ADMIN }, async () => {
-        const burst = await Promise.all(Array.from({ length: 45 }, () => join('10.0.0.1')));
-        assert.equal(burst.filter((s) => s === 201).length, 40, 'a whole class can join, a script cannot');
-        assert.equal(burst.filter((s) => s === 429).length, 5);
-        assert.equal(added, 40);
-        assert.equal(await join('10.0.0.2'), 201, 'another connection is not affected');
-        assert.equal(await join('10.0.0.1', asAdmin), 201);
-
-        await hydrate(Array.from({ length: 500 }, (_, i) => row(`student-${i}`, `h_${i}`, 1000)));
-        assert.equal(await join('10.0.0.3'), 403);
-        assert.equal(await join('10.0.0.3', asAdmin), 201);
-      });
-    } finally {
-      serverStore.addStudent = realAdd;
-    }
-  });
-
   const supabaseLib = await import('../../apps/web/src/lib/supabase');
 
   await runCase('Security', 'The database is only reached with the server key', async () => {
@@ -1014,8 +982,10 @@ async function main() {
     assert.equal(supabaseLib.getServerKey({ SUPABASE_SECRET_KEY: 'sb_publishable_x' }), undefined);
     assert.equal(supabaseLib.getServerKey({ SUPABASE_SERVICE_ROLE_KEY: 'legacy' }), 'legacy');
     capturedSupabaseCalls.length = 0;
+    const started = Date.now();
     const { error } = await supabaseLib.createServerClient(undefined).from('students').select('*');
     assert.match(String(error?.message), /SUPABASE_SECRET_KEY/);
+    assert.ok(Date.now() - started < 1000, 'a missing key must fail at once, not after 7 seconds of retries');
     assert.equal(capturedSupabaseCalls.length, 0, 'without a server key nothing may be sent');
   });
 
@@ -1031,6 +1001,497 @@ async function main() {
     } finally {
       supabaseRejectsWrites = false;
     }
+  });
+
+  // =========================================================================
+  // ONLINE CLASS: who may see and do what
+  // =========================================================================
+  console.log('\n--- Online class ---');
+
+  const API_DIR = path.join(WEB, 'src/app/api');
+  const auth = await import('../../apps/web/src/lib/auth');
+  const CLASS = 'class-algorithms-2026';
+  const OTHER_CLASS = 'class-olympiad-2026';
+  const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const callApi = async (method: string, url: string, headers: Record<string, string> = {}, body?: any): Promise<Response> => {
+    const [pathname] = url.split('?');
+    const parts = pathname.replace('/api/', '').split('/');
+    const id = parts[1];
+    const file = [parts.join('/'), parts.map((p, i) => (i === 1 ? '[id]' : p)).join('/'), 'codeforces/user/[handle]']
+      .find((f) => fs.existsSync(path.join(API_DIR, f, 'route.ts')));
+    const route = await import(`../../apps/web/src/app/api/${file}/route`);
+    return route[method](
+      new Request(`${BASE}${url}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
+      { params: { id, handle: parts[2] } }
+    );
+  };
+  let ip = 0;
+  /** Each call comes from a new connection unless one is given, so limits don't leak between tests. */
+  const studentSignIn = (body: any, from = `10.1.${++ip}.1`) => callApi('POST', '/api/auth/student', { 'x-real-ip': from }, body);
+  const enroll = async (handle: string, classId = CLASS) => {
+    const res = await studentSignIn({ codeforcesHandle: handle, name: handle, classCode: auth.getJoinCode(classId), password: 'secret-1' });
+    const json = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(json));
+    return bearer(json.token);
+  };
+  const online = (name: string, fn: () => Promise<void>) =>
+    runCase('Online class', name, async () => {
+      supabaseState.clear();
+      await hydrate([
+        row('student-1', 'ali', 1000, { age: 12, telegram_chat_id: '555', telegram_username: 'ali_tg' }),
+        row('student-2', 'vali', 1300),
+        row('student-3', 'guli', 1500, { class_id: OTHER_CLASS, class_name: 'Olympiad' }),
+      ]);
+      await withEnv({ ADMIN_API_KEY: ADMIN }, fn);
+    });
+
+  // Every route is listed here. [visitor, student, teacher]
+  const ACCESS: Record<string, [number, number, number]> = {
+    'GET /api/me': [401, 403, 200],
+    'GET /api/activity': [401, 403, 200],
+    'GET /api/analytics': [401, 403, 200],
+    'GET /api/classes/class-algorithms-2026/analytics': [401, 403, 200],
+    'GET /api/classes': [401, 403, 200],
+    'POST /api/classes': [401, 403, 400],
+    'GET /api/assignments': [401, 200, 200],
+    'POST /api/assignments': [401, 403, 400],
+    'DELETE /api/assignments': [401, 403, 400],
+    'GET /api/students': [401, 403, 200],
+    'POST /api/students': [401, 403, 400],
+    'GET /api/students/detail?id=student-2': [401, 403, 200],
+    'DELETE /api/students/detail': [401, 403, 400],
+    'GET /api/students/student-2': [401, 403, 200],
+    'DELETE /api/students/nobody': [401, 403, 404],
+    'POST /api/students/student-2/sync': [401, 403, 500],
+    'POST /api/students/sync?id=student-2': [401, 403, 500],
+    'POST /api/sync/students': [401, 403, 200],
+    'POST /api/sync/contests': [401, 403, 200],
+    'GET /api/leaderboard': [401, 200, 200],
+    'GET /api/solutions': [401, 403, 200],
+    'GET /api/questions': [401, 200, 200],
+    'POST /api/questions': [401, 400, 403],
+    'PATCH /api/questions': [401, 403, 400],
+    'GET /api/contests': [401, 403, 200],
+    'GET /api/contests/upcoming': [401, 403, 200],
+    'GET /api/codeforces/user?handle=fresh_kid': [401, 403, 200],
+    'GET /api/codeforces/user/fresh_kid': [401, 403, 200],
+    'GET /api/ai/coach?studentId=student-1': [401, 403, 200],
+    'POST /api/ai/coach': [401, 403, 200],
+    'POST /api/ai': [401, 403, 200],
+    'GET /api/demo/roster': [401, 403, 200],
+    'POST /api/demo/roster': [401, 403, 200],
+    'GET /api/settings': [200, 200, 200],
+    'POST /api/settings': [401, 403, 200],
+    'DELETE /api/settings': [401, 403, 200],
+    'POST /api/telegram/notify': [401, 403, 200],
+    'GET /api/telegram/webhook?action=info': [401, 403, 200],
+    'POST /api/telegram/webhook': [401, 401, 401],
+    'GET /api/telegram/cron': [401, 403, 200],
+    'POST /api/telegram/cron': [401, 403, 200],
+    'POST /api/inquiry': [400, 400, 400],
+    'GET /api/auth/session': [200, 200, 200],
+    'POST /api/auth/session': [401, 401, 401],
+    'POST /api/auth/student': [400, 400, 400],
+    'DELETE /api/auth/student': [401, 403, 400],
+  };
+  // These change shared state when the teacher calls them, or are covered by their own tests
+  const SKIP_TEACHER = new Set(['POST /api/demo/roster', 'GET /api/telegram/cron', 'POST /api/telegram/cron', 'DELETE /api/settings']);
+
+  await runCase('Online class', 'Every API route is in the access table', () => {
+    const listed = new Set(Object.keys(ACCESS).map((k) => k.split('?')[0]));
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(path.join(dir, e.name)) : e.name === 'route.ts' ? [path.join(dir, e.name)] : []
+      );
+    for (const file of walk(API_DIR)) {
+      const route = path.relative(API_DIR, path.dirname(file)).split(path.sep).join('/');
+      const pattern = route.replace(/\[[^\]]+\]/g, '[^/]+');
+      for (const [, method] of fs.readFileSync(file, 'utf-8').matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)/g)) {
+        assert.ok([...listed].some((k) => new RegExp(`^${method} /api/${pattern}$`).test(k)), `${method} /api/${route} is not listed`);
+      }
+    }
+  });
+
+  await online('Visitors, students and the teacher each get only their own API routes', async () => {
+    const student = await enroll('ali');
+    const wrong: string[] = [];
+    for (const [key, expected] of Object.entries(ACCESS)) {
+      const [method, url] = key.split(' ');
+      const body = method === 'GET' ? undefined : {};
+      for (const [i, headers] of [{}, student, asAdmin].entries()) {
+        if (i === 2 && SKIP_TEACHER.has(key)) continue;
+        const { status } = await callApi(method, url, { 'x-real-ip': `10.2.0.${i}`, ...headers } as any, body);
+        if (status !== expected[i]) wrong.push(`${key} as ${['visitor', 'student', 'teacher'][i]}: ${status}, not ${expected[i]}`);
+      }
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  await online("The teacher's solutions are not in the scripts every visitor can download", async () => {
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []
+      );
+    const leaking = walk(path.join(WEB, 'src')).filter((file) => {
+      const source = fs.readFileSync(file, 'utf-8');
+      return /^['"]use client['"]/.test(source) && /import (?!type)[^;]*(data\/|telegram-utils|server-store)/.test(source);
+    });
+    assert.deepEqual(leaking.map((f) => path.basename(path.dirname(f))), []);
+  });
+
+  await online('Joining needs the code of a class', async () => {
+    const join = (classCode: string) => studentSignIn({ codeforcesHandle: 'fresh_kid', name: 'Fresh', classCode, password: 'secret-1' });
+    assert.equal((await join('')).status, 401);
+    assert.equal((await join('WRONGCODE')).status, 403);
+    assert.equal(serverStore.getStudents().length, 3);
+    assert.notEqual(auth.getJoinCode(CLASS), auth.getJoinCode(OTHER_CLASS));
+    const classes = await (await callApi('GET', '/api/classes', asAdmin)).json();
+    assert.equal(classes.find((c: any) => c.id === CLASS).joinCode, auth.getJoinCode(CLASS), 'the teacher can share the code');
+
+    const res = await join(auth.getJoinCode(CLASS).toLowerCase());
+    assert.equal(res.status, 200);
+    const session = await (await callApi('GET', '/api/auth/session', bearer((await res.json()).token))).json();
+    assert.equal(session.role, 'student');
+    assert.equal(session.student.codeforcesHandle, 'fresh_kid');
+    assert.equal(session.student.classId, CLASS);
+  });
+
+  await online('A whole class can join at the same moment', async () => {
+    const handles = ['fresh_kid', 'fresh_kid2', 'fresh_kid3', 'fresh_kid4'];
+    await Promise.all(handles.map((h) => enroll(h)));
+    assert.equal(new Set(supabaseStudents.map((s) => s.id)).size, 3 + handles.length);
+  });
+
+  await online('A handle belongs to whoever set its password', async () => {
+    const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS) };
+    assert.equal((await studentSignIn({ ...claim, password: 'short' })).status, 400);
+    assert.equal((await studentSignIn({ codeforcesHandle: 'ali', password: 'secret-1' })).status, 401, 'no password was set yet');
+    assert.equal((await studentSignIn({ ...claim, classCode: auth.getJoinCode(OTHER_CLASS), password: 'secret-1' })).status, 403);
+    assert.equal((await studentSignIn({ ...claim, password: 'secret-1' })).status, 200);
+    assert.equal((await studentSignIn({ ...claim, password: 'other-pass' })).status, 401, 'the class code must not override a password');
+    assert.equal((await studentSignIn({ codeforcesHandle: '@ALI', password: 'secret-1' })).status, 200);
+    assert.ok(!JSON.stringify([...supabaseState]).includes('secret-1'), 'passwords are never stored as text');
+  });
+
+  await online('Two people claiming one handle at once cannot both win', async () => {
+    const claim = (password: string) =>
+      studentSignIn({ codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS), password });
+    const statuses = (await Promise.all([claim('secret-1'), claim('secret-2')])).map((r) => r.status).sort();
+    assert.deepEqual(statuses, [200, 401]);
+  });
+
+  await online('Password guessing is limited', async () => {
+    // A student no other test signs in as: the limit lasts an hour
+    await hydrate([row('student-guess', 'guessed', 1000)]);
+    await enroll('guessed');
+    const statuses: number[] = [];
+    for (let i = 0; i < 35; i++) statuses.push((await studentSignIn({ codeforcesHandle: 'guessed', password: `guess-${i}` })).status);
+    assert.equal(statuses[0], 401);
+    assert.equal(statuses[34], 429, 'changing connection must not reset the limit');
+  });
+
+  await online('Sign-ups from one connection are limited', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 125; i++) {
+      statuses.push((await studentSignIn({ codeforcesHandle: 'fresh_kid', name: 'x', classCode: 'WRONGCODE', password: 'secret-1' }, '10.3.0.1')).status);
+    }
+    assert.equal(statuses[39], 403, 'a whole class can join from one school');
+    assert.equal(statuses[124], 429);
+  });
+
+  await online('A database failure never opens a handle or a session', async () => {
+    const student = await enroll('ali');
+    supabaseStateDown = true;
+    try {
+      const claim = { codeforcesHandle: 'ali', name: 'Ali', classCode: auth.getJoinCode(CLASS), password: 'attacker' };
+      assert.equal((await studentSignIn(claim)).status, 503);
+      assert.equal((await callApi('GET', '/api/leaderboard', student)).status, 503);
+    } finally {
+      supabaseStateDown = false;
+    }
+  });
+
+  await online('Resetting a password or removing a student ends their sign-in', async () => {
+    const student = await enroll('ali');
+    const works = async (headers: any) => (await callApi('GET', '/api/leaderboard', headers)).status;
+    assert.equal(await works(student), 200);
+    assert.equal((await callApi('DELETE', '/api/auth/student?id=student-1', asAdmin)).status, 200);
+    assert.equal(await works(student), 401);
+    const again = await enroll('ali');
+    assert.equal(await works(student), 401, 'the old sign-in must stay dead');
+    assert.equal(await works(again), 200);
+    await callApi('POST', '/api/questions', again, { text: 'Why is this slow?' });
+    supabaseStudents = supabaseStudents.filter((r) => r.id !== 'student-1');
+    assert.equal(await works(again), 401);
+  });
+
+  await online('Deleting a student deletes their password and questions', async () => {
+    const student = await enroll('ali');
+    await callApi('POST', '/api/questions', student, { text: 'Why is this slow?' });
+    assert.ok([...supabaseState.keys()].some((k) => k.includes('student-1')));
+    await serverStore.deleteStudent('student-1');
+    // Rate limit counters hold no personal data and expire by themselves
+    assert.deepEqual([...supabaseState.keys()].filter((k) => k.includes('student-1') && !k.startsWith('ratelimit:')), []);
+  });
+
+  await online('Students see only their own class, progress and profile', async () => {
+    const problem = { id: '1A', contestId: 1, index: 'A', name: 'P', url: 'https://codeforces.com/problemset/problem/1/A' };
+    const set = (id: string, classId: string) => ({ id, title: id, classId, className: classId, problems: [problem], dueDate: new Date().toISOString() });
+    supabaseState.set('bot_config', { adminIds: [], groupIds: [], assignments: [set('mine', CLASS), set('theirs', OTHER_CLASS)] });
+    supabaseStudents[1].submissions = [{ problemId: '1A', verdict: 'OK' }];
+    const student = await enroll('ali');
+    const read = async (url: string) => (await callApi('GET', url, student)).json();
+
+    const board = await read(`/api/leaderboard?classId=${OTHER_CLASS}`);
+    assert.deepEqual(board.map((e: any) => e.handle).sort(), ['ali', 'vali']);
+    const sets = await read(`/api/assignments?classId=${OTHER_CLASS}`);
+    assert.deepEqual(sets.map((a: any) => a.id), ['mine']);
+    assert.deepEqual(sets[0].studentProgress.map((p: any) => p.handle), ['ali']);
+    assert.equal(sets[0].completionRate, 0, "another student's work must not show");
+    const own = await read('/api/students/detail?id=student-1');
+    assert.equal(own.codeforcesHandle, 'ali');
+    for (const k of ['age', 'telegramChatId', 'telegramUsername']) assert.equal(k in own, false, k);
+    assert.equal((await callApi('GET', '/api/students/VALI', student)).status, 403);
+  });
+
+  await online('Students ask, only they and the teacher can read, the teacher answers', async () => {
+    const ali = await enroll('ali');
+    const vali = await enroll('vali');
+    const list = async (headers: any) => (await callApi('GET', '/api/questions', headers)).json();
+    capturedTelegramCalls.length = 0;
+    const asked = await callApi('POST', '/api/questions', ali, { text: ' Why <b>TLE</b>? ', problem: '706B', studentId: 'student-2' });
+    assert.equal(asked.status, 201);
+    const alert = capturedTelegramCalls.find((c) => c.method === 'sendMessage')?.payload?.text || '';
+    assert.ok(alert.includes('&lt;b&gt;TLE'), 'the teacher gets an escaped Telegram alert');
+
+    assert.deepEqual(await list(vali), []);
+    const [q] = await list(asAdmin);
+    assert.equal(q.studentId, 'student-1', 'the student comes from the sign-in, not the request');
+    assert.equal(q.text, 'Why <b>TLE</b>?');
+    assert.equal((await callApi('PATCH', '/api/questions', asAdmin, { id: 'nope', reply: 'x' })).status, 404);
+    assert.equal((await callApi('PATCH', '/api/questions', asAdmin, { id: q.id, reply: 'Use a map.' })).status, 200);
+    assert.equal((await list(ali))[0].reply, 'Use a map.');
+
+    supabaseStateDown = true;
+    assert.notEqual((await callApi('PATCH', '/api/questions', asAdmin, { id: q.id, reply: 'y' })).status, 200);
+    supabaseStateDown = false;
+    const statuses: number[] = [];
+    for (let i = 0; i < 25; i++) statuses.push((await callApi('POST', '/api/questions', ali, { text: `q${i}` })).status);
+    assert.equal(statuses.at(-1), 429);
+  });
+
+  await online('The teacher sees who is working, stuck or silent', async () => {
+    const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString();
+    const sub = (problemId: string, verdict: string | undefined, daysAgo: number) =>
+      ({ problemId, problemName: problemId, contestId: 1, index: 'A', verdict, submittedAt: at(daysAgo) });
+    supabaseStudents[0].submissions = [
+      sub('9Z', 'WRONG_ANSWER', 0), sub('9Z', 'WRONG_ANSWER', 1), sub('9Z', 'TIME_LIMIT_EXCEEDED', 1),
+      sub('1A', 'OK', 1), sub('1A', 'WRONG_ANSWER', 1), sub('2B', 'COMPILATION_ERROR', 1), sub('3C', undefined, 0),
+    ];
+    supabaseStudents[1].submissions = [sub('1A', 'OK', 1), sub('1A', 'OK', 1), sub('5E', 'WRONG_ANSWER', 1)];
+    supabaseStudents[2].submissions = [sub('1A', 'OK', 30), ...[30, 30, 30].map((d) => sub('8H', 'WRONG_ANSWER', d))];
+    await callApi('POST', '/api/questions', await enroll('vali'), { text: 'Help' });
+    const list = await (await callApi('GET', '/api/activity', asAdmin)).json();
+    const by = Object.fromEntries(list.map((s: any) => [s.handle, s]));
+    assert.equal(by.ali.status, 'stuck');
+    assert.deepEqual(by.ali.unsolved.map((p: any) => [p.problemId, p.attempts, p.lastVerdict]), [['9Z', 3, 'WRONG_ANSWER']]);
+    assert.equal(by.ali.solvedThisWeek, 1);
+    assert.equal(by.vali.status, 'working');
+    assert.equal(by.vali.solvedThisWeek, 1, 'solving one problem twice counts once');
+    assert.equal(by.vali.unsolved[0].problemId, '5E');
+    assert.equal(by.vali.openQuestions, 1);
+    assert.equal(by.guli.status, 'inactive', 'being stuck a month ago is not being stuck now');
+    assert.deepEqual(list.map((s: any) => s.handle), ['ali', 'guli', 'vali'], 'who needs help comes first');
+  });
+
+  await online('New classes and settings are saved, and a failed save is reported', async () => {
+    const made = await callApi('POST', '/api/classes', asAdmin, { name: 'Evening group' });
+    assert.equal(made.status, 201);
+    const id = (await made.json()).id;
+    assert.ok(supabaseState.get('bot_config').classes.some((c: any) => c.id === id));
+    const saved = await callApi('POST', '/api/settings', asAdmin, { academyName: 'My Academy', telegramBotToken: '1:secret', cfApiSecret: 'hush-hush' });
+    assert.equal(saved.status, 200);
+    const stored = JSON.stringify(supabaseState.get('bot_config'));
+    assert.ok(stored.includes('My Academy') && stored.includes('Evening group'), 'one save must not drop the other');
+    assert.ok(!stored.includes('1:secret') && !stored.includes('hush-hush'), 'secrets are not copied to the database');
+
+    supabaseStateDown = true;
+    try {
+      assert.notEqual((await callApi('POST', '/api/classes', asAdmin, { name: 'Lost' })).status, 201);
+      assert.notEqual((await callApi('POST', '/api/settings', asAdmin, { academyName: 'Lost' })).status, 200);
+    } finally {
+      supabaseStateDown = false;
+    }
+    assert.ok(!serverStore.getClassrooms().some((c) => c.name === 'Lost'));
+    serverStore.updateSettings({ telegramBotToken: '', cfApiSecret: '', academyName: 'Codeforces Classroom Hub' });
+  });
+
+  await online('A class that only exists on its students is still listed', async () => {
+    await hydrate([row('student-1', 'ali', 1000, { class_id: 'class-lost', class_name: 'Lost class' })]);
+    assert.ok(serverStore.getClassrooms().some((c) => c.id === 'class-lost' && c.name === 'Lost class' && c.studentCount === 1));
+  });
+
+  await online('Only the listed Google accounts can sign in as the teacher', async () => {
+    const { generateKeyPairSync, sign } = await import('node:crypto');
+    const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    googleKeys = [{ ...pair.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' }];
+    const good = {
+      iss: 'https://accounts.google.com', aud: 'client-1', email: 'teacher@gmail.com', email_verified: true,
+      exp: Math.floor(Date.now() / 1000) + 600,
+    };
+    const google = async (claims: any = {}, key = pair.privateKey, header: any = { alg: 'RS256', kid: 'k1' }) => {
+      const enc = (v: any) => Buffer.from(JSON.stringify(v)).toString('base64url');
+      const unsigned = `${enc(header)}.${enc({ ...good, ...claims })}`;
+      const credential = `${unsigned}.${sign('RSA-SHA256', Buffer.from(unsigned), key).toString('base64url')}`;
+      return callApi('POST', '/api/auth/session', {}, { credential });
+    };
+    assert.equal((await google()).status, 503, 'closed until it is set up');
+    process.env.GOOGLE_CLIENT_ID = 'client-1';
+    assert.equal((await google()).status, 503, 'closed while no teacher is listed');
+    process.env.TEACHER_EMAILS = 'Teacher@gmail.com, school@example.org';
+
+    const ok = await google();
+    assert.equal(ok.status, 200);
+    const headers = bearer((await ok.json()).token);
+    assert.equal((await callApi('GET', '/api/students', headers)).status, 200);
+
+    for (const [why, claims] of Object.entries({
+      'another account': { email: 'student@gmail.com' },
+      'another app': { aud: 'client-2' },
+      'another issuer': { iss: 'https://evil.example' },
+      'expired': { exp: Math.floor(Date.now() / 1000) - 60 },
+      'an address Google does not own': { email: 'school@example.org' },
+      'an unverified address': { email: 'school@example.org', email_verified: false, hd: 'example.org' },
+      'no address': { email: undefined },
+    })) assert.equal((await google(claims)).status, 401, why);
+    assert.equal((await google({ email: 'school@example.org', hd: 'example.org' })).status, 200);
+    assert.equal((await google({}, stranger.privateKey)).status, 401, 'forged signature');
+    assert.equal((await google({}, pair.privateKey, { alg: 'none', kid: 'k1' })).status, 401);
+    assert.equal((await callApi('POST', '/api/auth/session', {}, { credential: 'junk' })).status, 401);
+
+    const { googleClientId } = await (await callApi('GET', '/api/auth/session')).json();
+    assert.equal(googleClientId, 'client-1');
+    process.env.TEACHER_EMAILS = 'someone-else@gmail.com';
+    assert.equal((await callApi('GET', '/api/students', headers)).status, 401, 'taking a teacher off the list ends their sign-in');
+  });
+
+  await online('The Telegram bot tells strangers nothing about the class', async () => {
+    const said = async (text: string, who: any) => {
+      capturedTelegramCalls.length = 0;
+      await postTelegramWebhook(makeTelegramUpdate(text, { secret: auth.getWebhookSecret(process.env.TELEGRAM_BOT_TOKEN!), ...who }));
+      return JSON.stringify(capturedTelegramCalls);
+    };
+    const stranger = { fromId: 777, username: 'stranger' };
+    const ali = { fromId: 555, username: 'ali_tg' };
+    for (const text of ['/students', '/class', '/leaderboard', '/progress vali', '/coach vali', '/problems vali', '/ai who is the top student']) {
+      const reply = await said(text, stranger);
+      assert.ok(reply.includes('sendMessage'), `${text} must get an answer`);
+      assert.ok(!/1300|1500|guli|\(vali\)|: vali|<b>vali/i.test(reply), `${text} told a stranger: ${reply}`);
+    }
+    for (const text of ['/students', '/progress vali', '/coach vali']) {
+      assert.ok(!/1300/.test(await said(text, ali)), `${text} showed one student another's data`);
+    }
+    assert.ok((await said('/leaderboard', ali)).includes('vali'), 'enrolled students may see the leaderboard');
+    assert.ok((await said('/me', ali)).includes('1000'));
+    assert.ok((await said('/students', {})).includes('vali'), 'the teacher sees everyone');
+  });
+
+  const tellBot = async (text: string, who: any, button?: string) => {
+    capturedTelegramCalls.length = 0;
+    const update = makeTelegramUpdate(text, { secret: auth.getWebhookSecret(process.env.TELEGRAM_BOT_TOKEN!), ...who });
+    const { message } = await update.clone().json();
+    await postTelegramWebhook(
+      button
+        ? new Request(update.url, {
+            method: 'POST',
+            headers: update.headers,
+            body: JSON.stringify({ update_id: 1, callback_query: { id: 'cb', from: message.from, message, data: button } }),
+          })
+        : update
+    );
+    return JSON.stringify(capturedTelegramCalls);
+  };
+
+  await online('A Telegram username is not proof of being the teacher or a student', async () => {
+    assert.ok(!/1300/.test(await tellBot('/students', { fromId: 778, username: 'AbubakrJ' })), "anyone can take the teacher's name");
+    assert.ok(!/1300/.test(await tellBot('/me', { fromId: 779, username: 'vali' })), 'anyone can take a handle as a name');
+    assert.ok(!supabaseStudents.some((s) => s.telegram_chat_id === '779'));
+    assert.ok((await tellBot('/students', { username: 'renamed' })).includes('vali'), 'the teacher is known by Telegram ID');
+  });
+
+  await online('Joining through the bot needs the class code too', async () => {
+    const who = { fromId: 780, username: 'newcomer' };
+    const names = () => serverStore.getStudents().map((s) => s.codeforcesHandle);
+    const code = auth.getJoinCode(OTHER_CLASS);
+    for (const text of ['/join', '/join fresh_kid5 New Kid', '/join WRONGCODE fresh_kid5 New Kid', '/register', '/join vali']) {
+      const reply = await tellBot(text, who);
+      assert.ok(reply.includes('sendMessage') && !reply.includes('cb_reg_confirm'), text);
+      assert.ok(!reply.includes('1300'), `${text} told a stranger who is in the class`);
+    }
+    await tellBot('', who, 'cb_register_start');
+    await tellBot('New Kid', who);
+    await tellBot('fresh_kid5', who);
+    await tellBot('', who, 'cb_reg_skip_age');
+    await tellBot('', who, 'cb_reg_confirm');
+    assert.ok(!names().includes('fresh_kid5'));
+
+    await tellBot(`/join ${code} fresh_kid5 New Kid`, who);
+    await tellBot('', who, 'cb_reg_confirm');
+    const joined = serverStore.getStudents().find((s) => s.codeforcesHandle === 'fresh_kid5');
+    assert.equal(joined?.classId, OTHER_CLASS, 'the code decides the class');
+
+    const second = { fromId: 781, username: 'second' };
+    await tellBot(`/join ${code}`, second);
+    await tellBot('Second Kid', second);
+    await tellBot('fresh_kid6', second);
+    await tellBot('', second, 'cb_reg_skip_age');
+    await tellBot('', second, 'cb_reg_confirm');
+    assert.equal(serverStore.getStudents().find((s) => s.codeforcesHandle === 'fresh_kid6')?.classId, OTHER_CLASS);
+
+    await tellBot('/add fresh_kid7 By Teacher', {});
+    await tellBot('', {}, 'cb_reg_confirm');
+    assert.ok(names().includes('fresh_kid7'), 'the teacher needs no code');
+  });
+
+  await online('Strangers cannot spend the paid AI through the bot', async () => {
+    const stranger = { fromId: 782, username: 'stranger' };
+    assert.equal(
+      await countPaidAiCalls(async () => {
+        for (const text of ['/ai explain dp', 'explain dp please', '/hint 1352C']) await tellBot(text, stranger);
+        await tellBot('', stranger, 'cb_hint:1352C:1');
+      }),
+      0
+    );
+    assert.ok((await countPaidAiCalls(async () => void (await tellBot('/ai explain dp', {})))) > 0);
+  });
+
+  await online('Without a teacher key there is no usable class code', async () => {
+    delete process.env.ADMIN_API_KEY;
+    assert.equal(auth.getJoinCode(CLASS), '');
+  });
+
+  await online('The public contact form cannot flood the teacher', async () => {
+    const send = async () => (await callApi('POST', '/api/inquiry', { 'x-real-ip': '10.9.0.1' }, { contactName: 'A', emailOrTelegram: '@a' })).status;
+    const statuses: number[] = [];
+    for (let i = 0; i < 8; i++) statuses.push(await send());
+    assert.equal(statuses[0], 200);
+    assert.equal(statuses[7], 429);
+  });
+
+  await runCase('Online class', 'Every page is closed to students and visitors unless listed', async () => {
+    const { pageAllowed } = await import('../../apps/web/src/lib/page-access');
+    const pages = ['/', '/analytics', '/classes', '/contests', '/demo', '/settings', '/solutions', '/students', '/students/student-1', '/telegram', '/activity', '/a-new-page', '/leaderboard-admin'];
+    for (const p of pages) {
+      assert.equal(pageAllowed(p, null), false, `visitor on ${p}`);
+      assert.equal(pageAllowed(p, 'student'), false, `student on ${p}`);
+      assert.equal(pageAllowed(p, 'teacher'), true, `teacher on ${p}`);
+    }
+    for (const p of ['/leaderboard', '/assignments', '/questions']) {
+      assert.equal(pageAllowed(p, null), false, p);
+      assert.equal(pageAllowed(p, 'student'), true, p);
+    }
+    for (const p of ['/login', '/join', '/showcase']) assert.equal(pageAllowed(p, null), true, p);
   });
 
   globalThis.fetch = originalFetch;

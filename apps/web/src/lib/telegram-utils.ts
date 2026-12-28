@@ -157,9 +157,9 @@ export function isTeacherUser(params: {
   adminIds: string[];
   teacherHandle: string;
 }): boolean {
-  const id = String(params.fromId || '').trim();
-  if (id && params.adminIds.includes(id)) {
-    return true;
+  // Anyone can take a free Telegram username, so it only counts until the first teacher ID is known
+  if (params.adminIds.length > 0) {
+    return params.adminIds.includes(String(params.fromId || '').trim());
   }
   const username = (params.fromUsername || '').replace(/^@/, '').trim().toLowerCase();
   const teacher = (params.teacherHandle || '').replace(/^@/, '').trim().toLowerCase();

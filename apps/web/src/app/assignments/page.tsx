@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   BookOpen,
   Plus,
@@ -12,13 +13,14 @@ import {
   Trash2,
   Check,
   ChevronDown,
-  ChevronUp,
   AlertCircle,
   RefreshCw,
   Share2,
   Layers,
   Award,
+  MessageCircleQuestion,
 } from 'lucide-react';
+import { useSession } from '@/components/SessionProvider';
 import { fetchApi } from '@/lib/api';
 import {
   AppleGlassCard,
@@ -32,6 +34,9 @@ const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' width='40' height='40'><rect width='40' height='40' rx='10' fill='%231e293b'/><circle cx='20' cy='15' r='6' fill='%2364748b'/><path d='M10 32c0-5 4.5-8 10-8s10 3 10 8' fill='%2364748b'/></svg>";
 
 export default function AssignmentsPage() {
+  const { session } = useSession();
+  const isTeacher = session?.role === 'teacher';
+  const shouldReduceMotion = useReducedMotion();
   const [assignments, setAssignments] = useState<AssignmentWithProgress[]>([]);
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,7 +67,7 @@ export default function AssignmentsPage() {
       setLoading(true);
       const [assignRes, classRes] = await Promise.all([
         fetchApi<AssignmentWithProgress[]>('/api/assignments'),
-        fetchApi<Classroom[]>('/api/classes'),
+        isTeacher ? fetchApi<Classroom[]>('/api/classes') : [],
       ]);
       setAssignments(Array.isArray(assignRes) ? assignRes : []);
       setClasses(Array.isArray(classRes) ? classRes : []);
@@ -80,6 +85,19 @@ export default function AssignmentsPage() {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Students: ask Codeforces for new solutions first, so a problem solved just now shows. */
+  async function handleRefresh() {
+    if (session?.student) {
+      setLoading(true);
+      try {
+        await fetchApi(`/api/students/${session.student.id}/sync`, { method: 'POST' });
+      } catch (err: any) {
+        triggerStatus('error', err.message || 'Codeforces could not be checked');
+      }
+    }
+    await loadData();
+  }
 
   const filteredAssignments = useMemo(() => {
     if (selectedClass === 'all') return assignments;
@@ -118,7 +136,7 @@ export default function AssignmentsPage() {
         }),
       });
 
-      triggerStatus('success', 'Assignment published successfully!');
+      triggerStatus('success', 'Assignment published');
       setTitleInput('');
       setDescInput('');
       setProblemInput('');
@@ -154,7 +172,7 @@ export default function AssignmentsPage() {
 
     navigator.clipboard.writeText(text);
     setCopiedId(assign.id);
-    triggerStatus('success', 'Telegram announcement copied to clipboard!');
+    triggerStatus('success', 'Telegram announcement copied');
     setTimeout(() => setCopiedId(null), 2500);
   }
 
@@ -172,18 +190,24 @@ export default function AssignmentsPage() {
   return (
     <div className="space-y-7">
       {/* Toast Notification */}
-      {statusMsg && (
-        <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold border backdrop-blur-xl ${
-            statusMsg.type === 'success'
-              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-              : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
-          }`}
-        >
-          {statusMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          <span>{statusMsg.text}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {statusMsg && (
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
+            transition={{ duration: shouldReduceMotion ? 0.14 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+            className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl flex items-center gap-2.5 text-xs font-medium border ${
+              statusMsg.type === 'success'
+                ? 'bg-[#0f1f18] border-emerald-500/30 text-emerald-300'
+                : 'bg-[#211114] border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {statusMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} /> : <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} />}
+            <span>{statusMsg.text}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Hero Header */}
       <AppleGlassCard elevation="elevated" padding="lg">
@@ -198,15 +222,18 @@ export default function AssignmentsPage() {
                 Auto Solved-Sync Active
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">
               Classroom Problem Sets
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
-              Assign targeted Codeforces problems by topic or rating. The system automatically cross-references student AC submissions in real-time.
+              {isTeacher
+                ? 'Assign targeted Codeforces problems by topic or rating. The system automatically cross-references student AC submissions in real-time.'
+                : 'Solve these on Codeforces, then press refresh to see your progress.'}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
+            {isTeacher && (
             <button
               onClick={() => setIsModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-sm"
@@ -214,8 +241,9 @@ export default function AssignmentsPage() {
               <Plus className="w-4 h-4" />
               <span>Create Problem Set</span>
             </button>
+            )}
             <button
-              onClick={loadData}
+              onClick={handleRefresh}
               disabled={loading}
               className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300"
               title="Refresh problem sets"
@@ -247,11 +275,12 @@ export default function AssignmentsPage() {
           value={`${stats.avgCompletion}%`}
           icon={<Award className="w-4 h-4" />}
           accentColor="emerald"
-          sublabel="Across enrolled cohorts"
+          sublabel={isTeacher ? 'Across enrolled cohorts' : 'Your own progress'}
         />
       </div>
 
       {/* Classroom Filter Bar */}
+      {isTeacher && (
       <div className="overflow-x-auto pb-1">
         <AppleSegmentedControl
           layoutId="assignments-class-filter"
@@ -261,12 +290,13 @@ export default function AssignmentsPage() {
           options={classOptions}
         />
       </div>
+      )}
 
       {/* Assignments Grid */}
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <AppleGlassCard key={i} padding="md" className="animate-pulse h-40">
+            <AppleGlassCard key={i} padding="md" className="h-40">
               <div className="h-4 w-48 bg-white/[0.06] rounded" />
             </AppleGlassCard>
           ))}
@@ -278,14 +308,16 @@ export default function AssignmentsPage() {
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-semibold text-white">No problem sets found</h3>
-            <p className="text-xs text-zinc-400">Create your first assignment to start tracking student solutions automatically.</p>
+            <p className="text-xs text-zinc-400">{isTeacher ? 'Create your first assignment to start tracking student solutions automatically.' : 'Your teacher has not given any homework yet.'}</p>
           </div>
+          {isTeacher && (
           <button
             onClick={() => setIsModalOpen(true)}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-sm"
           >
             Create Assignment
           </button>
+          )}
         </AppleGlassCard>
       ) : (
         <div className="space-y-4">
@@ -334,25 +366,66 @@ export default function AssignmentsPage() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      {isTeacher ? (
+                        <>
                       <button
                         onClick={(e) => copyTelegramAnnouncement(assign, e)}
-                        className="px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-semibold flex items-center gap-1.5"
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-medium flex items-center gap-1.5"
                         title="Copy announcement for Telegram"
                       >
-                        {copiedId === assign.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
-                        <span className="hidden sm:inline">Telegram Post</span>
+                        <AnimatePresence mode="wait" initial={false}>
+                          {copiedId === assign.id ? (
+                            <motion.span
+                              key="check"
+                              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                              transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                              className="inline-flex"
+                            >
+                              <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.5} />
+                            </motion.span>
+                          ) : (
+                            <motion.span
+                              key="share"
+                              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                              transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                              className="inline-flex"
+                            >
+                              <Share2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                        <span className="hidden sm:inline">{copiedId === assign.id ? 'Copied' : 'Telegram Post'}</span>
                       </button>
 
                       <button
                         onClick={(e) => handleDelete(assign.id, e)}
-                        className="p-1.5 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
                         title="Delete assignment"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                       </button>
+                        </>
+                      ) : (
+                        <Link
+                          href={`/questions?problem=${encodeURIComponent(assign.title)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-medium flex items-center gap-1.5"
+                        >
+                          <MessageCircleQuestion className="w-3.5 h-3.5" strokeWidth={1.5} /> Ask
+                        </Link>
+                      )}
 
                       <div className="p-1.5 text-zinc-400">
-                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 [transition-timing-function:var(--ease-apple-out)] ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                          strokeWidth={1.5}
+                        />
                       </div>
                     </div>
                   </div>
@@ -360,14 +433,14 @@ export default function AssignmentsPage() {
                   {/* Progress & Problems Chips */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs tabular-nums">
-                      <span className="text-zinc-400">Classroom Progress</span>
+                      <span className="text-zinc-400">{isTeacher ? 'Classroom Progress' : 'Your Progress'}</span>
                       <span className="text-white font-semibold">{assign.completionRate}% Completed</span>
                     </div>
 
-                    <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
-                        style={{ width: `${assign.completionRate}%` }}
+                        className="h-full w-full rounded-full bg-emerald-500 origin-left transition-transform duration-300 [transition-timing-function:var(--ease-apple-out)]"
+                        style={{ transform: `scaleX(${Math.max(0, Math.min(1, assign.completionRate / 100))})` }}
                       />
                     </div>
                   </div>
@@ -393,12 +466,19 @@ export default function AssignmentsPage() {
                 </div>
 
                 {/* Expanded Student Solver Roster */}
-                {isExpanded && (
-                  <div className="border-t border-white/[0.06] bg-white/[0.015] p-5 sm:p-6 space-y-4">
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      transition={{ duration: shouldReduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
+                      className="border-t border-white/[0.08] bg-[#0d1018] p-5 sm:p-6 space-y-4"
+                    >
                     <div className="flex items-center justify-between">
                       <h4 className="caption-label text-xs text-zinc-400 flex items-center gap-2 tabular-nums">
                         <Users className="w-3.5 h-3.5 text-blue-400" />
-                        Student Completion Breakdown ({assign.studentProgress.length} students)
+                        {isTeacher ? `Student Completion Breakdown (${assign.studentProgress.length} students)` : 'Your solved problems'}
                       </h4>
                     </div>
 
@@ -424,7 +504,7 @@ export default function AssignmentsPage() {
                               />
                               <div className="min-w-0">
                                 <Link
-                                  href={`/students/${sp.studentId}`}
+                                  href={isTeacher ? `/students/${sp.studentId}` : '/assignments'}
                                   className="text-xs font-semibold text-white hover:text-blue-400 transition block truncate"
                                 >
                                   {sp.studentName}
@@ -467,8 +547,9 @@ export default function AssignmentsPage() {
                         ))}
                       </div>
                     )}
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </AppleGlassCard>
             );
           })}

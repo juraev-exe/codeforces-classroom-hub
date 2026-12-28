@@ -1,6 +1,7 @@
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { databaseRequired, supabase, supabaseReady } from './supabase';
 import {
   escapeHtml,
@@ -259,6 +260,8 @@ interface StoreSchema {
   settings?: AppSettings;
   registrationSessions?: Record<string, RegistrationSession>;
   assignments?: Assignment[];
+  // telegram_state rows when there is no database (local runs)
+  state?: Record<string, any>;
 }
 
 function loadStore(): StoreSchema {
@@ -276,6 +279,7 @@ function loadStore(): StoreSchema {
             assignments: Array.isArray(parsed.assignments)
               ? parsed.assignments
               : [...DEFAULT_ASSIGNMENTS],
+            state: parsed.state || {},
           };
         }
       }
@@ -304,6 +308,30 @@ export interface BotConfig {
   adminIds: string[];
   groupIds: string[];
   assignments?: Assignment[];
+  classes?: ClassroomData[];
+  settings?: Partial<AppSettings>;
+}
+
+/** A question a student asked, stored as one telegram_state row per question. */
+export interface StudentQuestion {
+  id: string;
+  studentId: string;
+  studentName: string;
+  handle: string;
+  className: string;
+  problem?: string;
+  text: string;
+  createdAt: string;
+  reply?: string;
+  repliedAt?: string;
+}
+
+/** The database can't be reached. Sign-in and saving must stop, not carry on with a guess. */
+export class DatabaseError extends Error {
+  constructor(detail: string) {
+    super('The database could not be reached. Please try again later.');
+    console.error('[telegram_state]', detail);
+  }
 }
 
 // In-memory cache
@@ -410,6 +438,67 @@ function mapSubmission(s: any) {
 }
 
 export const serverStore = {
+  // --- Strict state: these throw DatabaseError on failure, while the *BotState functions only log it ---
+
+  async readState<T = any>(key: string): Promise<T | null> {
+    if (!databaseRequired) return (memoryStore.state?.[key] as T) ?? null;
+    const { data, error } = await supabase.from('telegram_state').select('value').eq('key', key).maybeSingle();
+    if (error) throw new DatabaseError(`read(${key}): ${error.message}`);
+    return (data?.value as T) ?? null;
+  },
+
+  async listState<T = any>(prefix: string): Promise<{ key: string; value: T }[]> {
+    if (!databaseRequired) {
+      return Object.entries(memoryStore.state || {}).filter(([key]) => key.startsWith(prefix)).map(([key, value]) => ({ key, value }));
+    }
+    // ponytail: newest 500 rows, add paging if a class ever asks more questions than that
+    const { data, error } = await supabase
+      .from('telegram_state')
+      .select('key, value')
+      .like('key', `${prefix}%`)
+      .order('updated_at', { ascending: false })
+      .limit(500);
+    if (error) throw new DatabaseError(`list(${prefix}): ${error.message}`);
+    // "_" is a wildcard for like, so check the prefix again
+    return ((data || []) as { key: string; value: T }[]).filter((row) => row.key.startsWith(prefix));
+  },
+
+  async writeState(key: string, value: any): Promise<void> {
+    if (!databaseRequired) {
+      memoryStore.state = { ...memoryStore.state, [key]: value };
+      return saveStore(memoryStore);
+    }
+    const { error } = await supabase
+      .from('telegram_state')
+      .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw new DatabaseError(`write(${key}): ${error.message}`);
+  },
+
+  /** False when the key already exists, so of two people claiming a handle only one wins. */
+  async createState(key: string, value: any): Promise<boolean> {
+    if (!databaseRequired) {
+      if (memoryStore.state?.[key]) return false;
+      await this.writeState(key, value);
+      return true;
+    }
+    const { error } = await supabase
+      .from('telegram_state')
+      .insert({ key, value, updated_at: new Date().toISOString() });
+    if (error?.code === '23505') return false;
+    if (error) throw new DatabaseError(`create(${key}): ${error.message}`);
+    return true;
+  },
+
+  async removeState(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    if (!databaseRequired) {
+      for (const key of keys) delete memoryStore.state?.[key];
+      return saveStore(memoryStore);
+    }
+    const { error } = await supabase.from('telegram_state').delete().in('key', keys);
+    if (error) throw new DatabaseError(`remove: ${error.message}`);
+  },
+
   async getBotState<T = any>(key: string): Promise<T | null> {
     try {
       const { data, error } = await supabase
@@ -463,23 +552,22 @@ export const serverStore = {
       adminIds: Array.isArray(remote?.adminIds) ? remote!.adminIds.map(String) : [],
       groupIds: Array.isArray(remote?.groupIds) ? remote!.groupIds.map(String) : [],
       assignments: Array.isArray(remote?.assignments) ? remote!.assignments : undefined,
+      classes: Array.isArray(remote?.classes) ? remote!.classes : undefined,
+      settings: remote?.settings,
     };
     cachedBotConfig = merged;
-    if (merged.assignments) {
-      memoryStore.assignments = merged.assignments;
-    }
+    if (merged.assignments) memoryStore.assignments = merged.assignments;
+    if (merged.classes && !this.isDemoActive()) memoryStore.classes = merged.classes;
+    if (merged.settings) memoryStore.settings = { ...this.getSettings(), ...merged.settings };
     return merged;
   },
 
   async saveBotConfig(partial: Partial<BotConfig>): Promise<BotConfig> {
-    const current = cachedBotConfig || (await this.getBotConfig());
-    const next: BotConfig = {
-      adminIds: partial.adminIds ?? current.adminIds ?? [],
-      groupIds: partial.groupIds ?? current.groupIds ?? [],
-      assignments: partial.assignments ?? current.assignments,
-    };
+    // Read it fresh: another server may have saved a class or problem set since this one last looked
+    const current = await this.readState<Partial<BotConfig>>('bot_config');
+    const next: BotConfig = { adminIds: [], groupIds: [], ...current, ...partial };
+    await this.writeState('bot_config', next);
     cachedBotConfig = next;
-    await this.setBotState('bot_config', next);
     return next;
   },
 
@@ -702,13 +790,21 @@ export const serverStore = {
     for (const s of memoryStore.students) {
       counts[s.classId] = (counts[s.classId] || 0) + 1;
     }
-    return memoryStore.classes.map((c) => ({
+    const classes = [...memoryStore.classes];
+    // Classes made before they were saved in the database only live on in their students
+    for (const s of memoryStore.students) {
+      if (!classes.some((c) => c.id === s.classId)) {
+        classes.push({ id: s.classId, name: s.className || s.classId, createdAt: s.createdAt, updatedAt: s.createdAt, studentCount: 0 });
+      }
+    }
+    return classes.map((c) => ({
       ...c,
       studentCount: counts[c.id] || 0,
     }));
   },
 
-  addClassroom(name: string, description?: string): ClassroomData {
+  async addClassroom(name: string, description?: string): Promise<ClassroomData> {
+    if (this.isDemoActive()) throw new Error('Turn off demo mode before you add a class.');
     const id = `class-${Date.now()}`;
     const newClass: ClassroomData = {
       id,
@@ -718,7 +814,10 @@ export const serverStore = {
       updatedAt: new Date().toISOString(),
       studentCount: 0,
     };
-    memoryStore.classes.push(newClass);
+    await this.getBotConfig();
+    const classes = [...memoryStore.classes, newClass];
+    await this.saveBotConfig({ classes });
+    memoryStore.classes = classes;
     saveStore(memoryStore);
     return newClass;
   },
@@ -963,8 +1062,9 @@ export const serverStore = {
       // ignore
     }
 
-    const cls = memoryStore.classes.find((c) => c.id === data.classId) || memoryStore.classes[0];
-    const newStudentId = `student-${Date.now()}`;
+    const classes = this.getClassrooms();
+    const cls = classes.find((c) => c.id === data.classId) || classes[0];
+    const newStudentId = `student-${randomUUID()}`;
 
     const newStudent: StudentData = {
       id: newStudentId,
@@ -1077,6 +1177,13 @@ export const serverStore = {
 
     memoryStore.students = memoryStore.students.filter((s) => s.id !== existing.id);
     saveStore(memoryStore);
+
+    if (this.isDemoActive()) return true;
+    // The student is gone at this point, so leftovers are logged and not reported as a failure
+    try {
+      const questions = await this.listState(`question:${existing.id}:`);
+      await this.removeState([`password:${existing.id}`, ...questions.map((q) => q.key)]);
+    } catch {}
     return true;
   },
 
@@ -1117,9 +1224,10 @@ export const serverStore = {
     const assignments = memoryStore.assignments || [];
     const filtered = classId ? assignments.filter((a) => a.classId === classId) : assignments;
     const allStudents = memoryStore.students || [];
+    const classes = this.getClassrooms();
 
     return filtered.map((assign) => {
-      const hasMatchingClass = memoryStore.classes.some((c) => c.id === assign.classId);
+      const hasMatchingClass = classes.some((c) => c.id === assign.classId);
       const classStudents = allStudents.filter(
         (s) => s.active && (!assign.classId || !hasMatchingClass || s.classId === assign.classId)
       );
@@ -1176,7 +1284,7 @@ export const serverStore = {
       memoryStore.assignments = [...DEFAULT_ASSIGNMENTS];
     }
 
-    const classroom = memoryStore.classes.find((c) => c.id === data.classId);
+    const classroom = this.getClassrooms().find((c) => c.id === data.classId);
     const className = classroom?.name || 'All Students';
 
     const rawTokens = data.problemInput
@@ -1236,9 +1344,10 @@ export const serverStore = {
       updatedAt: new Date().toISOString(),
     };
 
-    memoryStore.assignments.unshift(newAssignment);
+    const assignments = [newAssignment, ...memoryStore.assignments];
+    await this.saveBotConfig({ assignments });
+    memoryStore.assignments = assignments;
     saveStore(memoryStore);
-    await this.saveBotConfig({ assignments: memoryStore.assignments });
 
     const [withProgress] = serverStore.getAssignments().filter((a) => a.id === newAssignment.id);
     return withProgress || { ...newAssignment, studentProgress: [], completionRate: 0 };
@@ -1247,14 +1356,12 @@ export const serverStore = {
   async deleteAssignment(id: string): Promise<boolean> {
     await this.getBotConfig();
     if (!memoryStore.assignments) return false;
-    const initialLen = memoryStore.assignments.length;
-    memoryStore.assignments = memoryStore.assignments.filter((a) => a.id !== id);
-    if (memoryStore.assignments.length !== initialLen) {
-      saveStore(memoryStore);
-      await this.saveBotConfig({ assignments: memoryStore.assignments });
-      return true;
-    }
-    return false;
+    const assignments = memoryStore.assignments.filter((a) => a.id !== id);
+    if (assignments.length === memoryStore.assignments.length) return false;
+    await this.saveBotConfig({ assignments });
+    memoryStore.assignments = assignments;
+    saveStore(memoryStore);
+    return true;
   },
 
   async syncStudent(id: string): Promise<StudentData | null> {
@@ -1323,6 +1430,22 @@ export const serverStore = {
       console.warn('[Supabase syncStudent] Update error:', syncErr.message);
     }
     return student;
+  },
+
+  /** Refreshes the students checked longest ago. Returns how many worked. */
+  async syncStalestStudents(count: number): Promise<number> {
+    if (this.isDemoActive()) return 0;
+    const lastSync = (s: StudentData) => Date.parse(s.stats?.lastSyncedAt || '') || 0;
+    const stalest = this.getStudents().filter((s) => s.active).sort((a, b) => lastSync(a) - lastSync(b)).slice(0, count);
+    let refreshed = 0;
+    for (const { id, codeforcesHandle } of stalest) {
+      try {
+        if (await this.syncStudent(id)) refreshed++;
+      } catch (err: any) {
+        console.warn(`[Sync] ${codeforcesHandle}:`, err?.message || err);
+      }
+    }
+    return refreshed;
   },
 
   async getTeacherDashboard(): Promise<any> {

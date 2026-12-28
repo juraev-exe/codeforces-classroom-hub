@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
+import { requireAuth } from '@/lib/auth';
 import { fetchCF } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: { handle: string } }
 ) {
+  const authError = requireAuth(req);
+  if (authError) return authError;
+
   try {
     const cleanHandle = (params.handle || '').trim().replace(/^@/, '');
     if (!/^[a-zA-Z0-9_\-\.]{1,40}$/.test(cleanHandle)) {

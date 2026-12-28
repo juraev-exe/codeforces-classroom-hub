@@ -22,6 +22,7 @@ import {
   Copy,
   Check,
   Activity,
+  KeyRound,
   LineChart as LineChartIcon,
 } from 'lucide-react';
 import { fetchApi, getAuthHeaders } from '@/lib/api';
@@ -65,7 +66,6 @@ export default function StudentsPage() {
 
   // Row sync tracking
   const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
 
   function exportStudentsCsv() {
     if (students.length === 0) return;
@@ -107,15 +107,6 @@ export default function StudentsPage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }
-
-  function copyJoinLink() {
-    if (typeof window !== 'undefined') {
-      const url = `${window.location.origin}/join`;
-      navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
   }
 
   async function loadData() {
@@ -256,6 +247,16 @@ export default function StudentsPage() {
     }
   }
 
+  async function handleResetPassword(id: string, name: string) {
+    if (!confirm(`Reset the password of "${name}"? They are signed out and must join again with the class code.`)) return;
+    try {
+      await fetchApi(`/api/auth/student?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      alert(`Done. ${name} can now join again with the class code and a new password.`);
+    } catch (err: any) {
+      alert(`The password was not reset: ${err.message}`);
+    }
+  }
+
   async function handleDeleteStudent(id: string, name: string, handle: string) {
     if (
       !confirm(
@@ -350,24 +351,14 @@ export default function StudentsPage() {
               <span>CSV</span>
             </button>
 
-            <button
-              type="button"
-              onClick={copyJoinLink}
+            <Link
+              href="/classes"
               className="inline-flex items-center gap-2 px-3.5 py-2.5 glass-pill text-zinc-200 hover:text-white rounded-[12px] text-xs font-medium"
-              title="Copy student join link"
+              title="Each class has its own invite link and code"
             >
-              {copiedLink ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400 font-semibold">Join Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Copy Join Link</span>
-                </>
-              )}
-            </button>
+              <Link2 className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Invite Students</span>
+            </Link>
 
             <button
               type="button"
@@ -546,7 +537,7 @@ export default function StudentsPage() {
                     </td>
 
                     <td className="py-4 px-4">
-                      <span className="text-xs px-2.5 py-1 rounded-[8px] bg-white/[0.04] border border-white/[0.07] text-zinc-300">
+                      <span className="text-xs px-2.5 py-1 rounded-[8px] bg-white/[0.04] border border-white/[0.07] text-zinc-300 inline-block max-w-[11rem] truncate align-middle">
                         {s.className || 'General'}
                       </span>
                     </td>
@@ -621,6 +612,16 @@ export default function StudentsPage() {
                         >
                           <ExternalLink className="w-4 h-4" />
                         </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => handleResetPassword(s.id, s.name)}
+                          title="Reset Password"
+                          aria-label={`Reset the password of ${s.name}`}
+                          className="p-2 rounded-[10px] text-zinc-400 hover:text-amber-400 hover:bg-white/[0.06]"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                        </button>
 
                         <button
                           type="button"

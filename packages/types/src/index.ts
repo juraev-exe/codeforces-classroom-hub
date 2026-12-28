@@ -173,6 +173,8 @@ export interface Classroom {
   createdAt: string;
   updatedAt: string;
   studentCount?: number;
+  /** Lets students join this class. Only the teacher gets it. */
+  joinCode?: string;
 }
 
 export interface StudentStats {

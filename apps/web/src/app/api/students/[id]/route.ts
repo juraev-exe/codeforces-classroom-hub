@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireAuth, studentJson } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
+import { studentDetailResponse } from '@/lib/members';
 import { serverStore } from '@/lib/server-store';
 
 export const dynamic = 'force-dynamic';
@@ -9,12 +10,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    await serverStore.syncFromSupabase().catch(() => {});
-    const detail = serverStore.getStudentDetail(params.id);
-    if (!detail) {
-      return NextResponse.json({ error: 'Student not found' }, { status: 404 });
-    }
-    return studentJson(req, detail);
+    return await studentDetailResponse(req, params.id);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

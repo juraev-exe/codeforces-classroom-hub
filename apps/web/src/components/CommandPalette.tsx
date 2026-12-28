@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from '@/components/SessionProvider';
 import {
   Search,
   LayoutDashboard,
@@ -12,13 +13,14 @@ import {
   BarChart3,
   BookOpen,
   Code2,
-  Sparkles,
+  Compass,
   Bot,
   Settings,
-  Link2,
   ExternalLink,
   Printer,
   BrainCircuit,
+  Activity,
+  MessageCircleQuestion,
 } from 'lucide-react';
 
 interface PaletteAction {
@@ -36,10 +38,13 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const router = useRouter();
+  const isTeacher = useSession().session?.role === 'teacher';
   const inputRef = useRef<HTMLInputElement>(null);
 
   const actions: PaletteAction[] = [
     { id: 'dash', title: 'Dashboard & Telemetry', category: 'Navigation', icon: LayoutDashboard, href: '/' },
+    { id: 'activity', title: 'Class Activity: working, stuck, silent', category: 'Navigation', icon: Activity, href: '/activity' },
+    { id: 'questions', title: 'Student Questions', category: 'Navigation', icon: MessageCircleQuestion, href: '/questions' },
     { id: 'students', title: 'Students Roster', category: 'Navigation', icon: Users, href: '/students' },
     { id: 'ai_coach', title: 'AI Coach & Weak Topic Diagnostics', category: 'Navigation', icon: BrainCircuit, href: '/analytics' },
     { id: 'solutions', title: 'Solved Archive & Code Vault', category: 'Navigation', icon: Code2, href: '/solutions' },
@@ -48,8 +53,7 @@ export function CommandPalette() {
     { id: 'contests', title: 'Codeforces Contests Schedule', category: 'Navigation', icon: Calendar, href: '/contests' },
     { id: 'analytics', title: 'Classroom Analytics Overview', category: 'Navigation', icon: BarChart3, href: '/analytics' },
     { id: 'classes', title: 'Classrooms Management', category: 'Navigation', icon: GraduationCap, href: '/classes' },
-    { id: 'join', title: 'Student Join Portal', category: 'Navigation', icon: Link2, href: '/join' },
-    { id: 'showcase', title: 'Product Tour', category: 'Navigation', icon: Sparkles, href: '/showcase' },
+    { id: 'showcase', title: 'Product Tour', category: 'Navigation', icon: Compass, href: '/showcase' },
     { id: 'telegram', title: 'Telegram Bot Cockpit', category: 'Navigation', icon: Bot, href: '/telegram' },
     { id: 'settings', title: 'System & Bot Settings', category: 'Navigation', icon: Settings, href: '/settings' },
     {
@@ -130,7 +134,7 @@ export function CommandPalette() {
     }
   }
 
-  if (!open) return null;
+  if (!open || !isTeacher) return null;
 
   // Instantaneous 0ms open/close — keyboard-initiated actions must never animate
   return (
@@ -143,10 +147,10 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Spotlight Command Palette"
-        className="w-full max-w-lg rounded-[20px] glass-panel-elevated border border-white/[0.14] border-t-white/[0.22] overflow-hidden"
+        className="w-full max-w-lg rounded-2xl glass-panel-elevated border border-white/[0.12] overflow-hidden"
       >
         {/* Spotlight Search Input */}
-        <div className="flex items-center px-4 py-3.5 border-b border-white/[0.08] gap-3">
+        <div className="flex items-center px-4 py-3 border-b border-white/[0.08] gap-3">
           <Search className="w-4 h-4 text-zinc-400 shrink-0" />
           <input
             ref={inputRef}
@@ -158,10 +162,10 @@ export function CommandPalette() {
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDownInInput}
-            placeholder="Jump to page, AI Coach, solutions, or action..."
+            placeholder="Jump to page or action"
             className="w-full bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[6px] text-[10px] bg-white/[0.06] border border-white/[0.1] text-zinc-400 font-mono">
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] bg-white/[0.06] border border-white/[0.1] text-zinc-400 font-mono">
             ESC
           </kbd>
         </div>

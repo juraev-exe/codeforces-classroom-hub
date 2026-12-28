@@ -20,6 +20,7 @@ import {
   EyeOff,
   Download,
 } from 'lucide-react';
+import { useSession } from '@/components/SessionProvider';
 import { fetchApi, getAuthHeaders } from '@/lib/api';
 import { getRankColor, getRankBadgeClass } from '@/lib/cf-utils';
 import {
@@ -35,7 +36,14 @@ import type { LeaderboardEntry, Classroom, LeaderboardMetric, DensityMode } from
 const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' width='40' height='40'><rect width='40' height='40' rx='12' fill='%231e293b'/><circle cx='20' cy='15' r='6' fill='%2364748b'/><path d='M10 32c0-5 4.5-8 10-8s10 3 10 8' fill='%2364748b'/></svg>";
 
+/** Only the teacher can open a student's page. */
+function StudentName({ id, className, children }: { id: string; className: string; children: React.ReactNode }) {
+  const isTeacher = useSession().session?.role === 'teacher';
+  return isTeacher ? <Link href={`/students/${id}`} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+}
+
 function LeaderboardContent() {
+  const isTeacher = useSession().session?.role === 'teacher';
   const searchParams = useSearchParams();
   const initialClassId = searchParams.get('classId') || '';
 
@@ -58,7 +66,7 @@ function LeaderboardContent() {
         : '/api/leaderboard';
       const [lbData, classesData, settingsRes] = await Promise.all([
         fetchApi<LeaderboardEntry[]>(url),
-        fetchApi<Classroom[]>('/api/classes'),
+        isTeacher ? fetchApi<Classroom[]>('/api/classes') : [],
         fetch('/api/settings', { headers: getAuthHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
@@ -173,6 +181,7 @@ function LeaderboardContent() {
           </div>
 
           <div className="flex items-center gap-3">
+            {isTeacher && (
             <select
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
@@ -185,6 +194,7 @@ function LeaderboardContent() {
                 </option>
               ))}
             </select>
+            )}
           </div>
         </div>
 
@@ -228,6 +238,7 @@ function LeaderboardContent() {
               ]}
             />
 
+            {isTeacher && (
             <button
               type="button"
               onClick={handleExportCSV}
@@ -237,6 +248,7 @@ function LeaderboardContent() {
               <Download className="w-3.5 h-3.5 text-amber-400" />
               <span>Export CSV</span>
             </button>
+            )}
           </div>
         </div>
       </AppleGlassCard>
@@ -263,12 +275,12 @@ function LeaderboardContent() {
               alt={top3[1].handle}
               className="w-16 h-16 rounded-2xl object-cover border-2 border-slate-400/30 bg-black/40 shadow-md mt-4"
             />
-            <Link
-              href={`/students/${top3[1].studentId}`}
+            <StudentName
+              id={top3[1].studentId}
               className="font-semibold text-base text-zinc-100 hover:text-blue-400 transition mt-3"
             >
               {top3[1].name}
-            </Link>
+            </StudentName>
             <span className={`text-xs font-mono font-medium ${getRankColor(top3[1].rankTitle)}`}>
               @{top3[1].handle}
             </span>
@@ -292,7 +304,7 @@ function LeaderboardContent() {
           <AppleGlassCard
             elevation="elevated"
             padding="md"
-            className="border-amber-500/30 flex flex-col items-center text-center order-1 md:order-2 bg-gradient-to-b from-amber-500/[0.06] to-transparent"
+            className="border-amber-500/30 flex flex-col items-center text-center order-1 md:order-2 bg-[#16171d]"
           >
             <div className="absolute top-3 left-3 flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-lg tabular-nums">
               <Crown className="w-3.5 h-3.5 text-amber-400" /> 1st Champion
@@ -307,12 +319,12 @@ function LeaderboardContent() {
               alt={top3[0].handle}
               className="w-20 h-20 rounded-2xl object-cover border-2 border-amber-400/50 bg-black/40 shadow-lg mt-4 ring-4 ring-amber-400/10"
             />
-            <Link
-              href={`/students/${top3[0].studentId}`}
+            <StudentName
+              id={top3[0].studentId}
               className="font-semibold text-lg text-white hover:text-amber-300 transition mt-3"
             >
               {top3[0].name}
-            </Link>
+            </StudentName>
             <span className={`text-xs font-mono font-medium ${getRankColor(top3[0].rankTitle)}`}>
               @{top3[0].handle}
             </span>
@@ -351,12 +363,12 @@ function LeaderboardContent() {
               alt={top3[2].handle}
               className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-700/40 bg-black/40 shadow-md mt-4"
             />
-            <Link
-              href={`/students/${top3[2].studentId}`}
+            <StudentName
+              id={top3[2].studentId}
               className="font-semibold text-base text-zinc-100 hover:text-blue-400 transition mt-3"
             >
               {top3[2].name}
-            </Link>
+            </StudentName>
             <span className={`text-xs font-mono font-medium ${getRankColor(top3[2].rankTitle)}`}>
               @{top3[2].handle}
             </span>
@@ -476,12 +488,12 @@ function LeaderboardContent() {
                         }`}
                       />
                       <div>
-                        <Link
-                          href={`/students/${item.studentId}`}
+                        <StudentName
+                          id={item.studentId}
                           className="font-semibold text-zinc-100 hover:text-blue-400 transition"
                         >
                           {item.name}
-                        </Link>
+                        </StudentName>
                         <div className={`text-xs font-mono font-medium ${getRankColor(item.rankTitle)}`}>
                           @{item.handle}
                         </div>
@@ -490,7 +502,7 @@ function LeaderboardContent() {
                   </td>
 
                   <td className={`px-4 text-zinc-300 ${cellPad}`}>
-                    <span className="text-xs px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.06] text-zinc-300">
+                    <span className="text-xs px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.06] text-zinc-300 inline-block max-w-[11rem] truncate align-middle">
                       {item.className}
                     </span>
                   </td>
@@ -508,7 +520,7 @@ function LeaderboardContent() {
 
                   <td className={`px-4 ${cellPad}`}>
                     <span className={`text-xs px-2.5 py-0.5 rounded-full border ${getRankBadgeClass(item.rankTitle)}`}>
-                      {item.rankTitle.toUpperCase()}
+                      {item.rankTitle}
                     </span>
                   </td>
 

@@ -1,15 +1,28 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
+import { getMember } from '@/lib/members';
 import { serverStore, sendTelegramNotification } from '@/lib/server-store';
 import { escapeHtml, getWebUrl } from '@/lib/telegram-utils';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  const member = await getMember(req);
+  if (member instanceof NextResponse) return member;
+
   try {
     const { searchParams } = new URL(req.url);
     const classId = searchParams.get('classId') || undefined;
     await serverStore.syncFromSupabase();
+    if (member.role === 'student') {
+      const own = serverStore.getAssignments().flatMap((a) => {
+        const progress = a.studentProgress.filter((p) => p.studentId === member.student.id);
+        if (progress.length === 0) return [];
+        const { solvedCount, totalCount } = progress[0];
+        return [{ ...a, studentProgress: progress, completionRate: totalCount ? Math.round((solvedCount / totalCount) * 100) : 0 }];
+      });
+      return NextResponse.json(own);
+    }
     const assignments = serverStore.getAssignments(classId);
     return NextResponse.json(assignments);
   } catch (err: any) {
