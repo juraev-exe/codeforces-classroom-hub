@@ -171,18 +171,18 @@ export default function ContestsPage() {
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <span
-                      className={`caption-label text-[10px] px-2.5 py-1 rounded-full border ${
+                      className={`text-xs font-medium px-2.5 py-0.5 rounded-md border ${
                         isLive
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 animate-pulse flex items-center gap-1.5'
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 flex items-center gap-1.5'
                           : isUpcoming
                           ? 'bg-blue-500/15 text-blue-300 border-blue-500/30 flex items-center gap-1'
                           : 'bg-white/[0.04] text-zinc-400 border-white/[0.06] flex items-center gap-1'
                       }`}
                     >
                       {isLive && <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />}
-                      {isUpcoming && <Zap className="w-3 h-3 text-blue-400" />}
-                      {!isLive && !isUpcoming && <CheckCircle2 className="w-3 h-3 text-zinc-500" />}
-                      <span>{isLive ? 'LIVE NOW' : isUpcoming ? 'UPCOMING' : 'FINISHED'}</span>
+                      {isUpcoming && <Zap className="w-3 h-3 text-blue-400" strokeWidth={1.5} />}
+                      {!isLive && !isUpcoming && <CheckCircle2 className="w-3 h-3 text-zinc-500" strokeWidth={1.5} />}
+                      <span>{isLive ? 'Live now' : isUpcoming ? 'Upcoming' : 'Finished'}</span>
                     </span>
 
                     <span className="text-[11px] text-zinc-400 tabular-nums flex items-center gap-1 font-medium">

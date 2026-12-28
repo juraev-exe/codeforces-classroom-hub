@@ -39,7 +39,6 @@ import {
   ArrowUpRight,
   CheckCheck,
   Download,
-  Sparkles,
   Brain,
   Compass,
   Printer,
@@ -512,16 +511,16 @@ function AnalyticsContent() {
               <span className="caption-label px-2.5 py-0.5 rounded-full text-[11px] bg-blue-500/10 text-blue-400 border border-blue-500/20">
                 Telemetry
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 Live CF Sync
               </span>
               <span className="text-xs text-zinc-400">
                 Classroom Growth &amp; Activity Intelligence
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-              <BarChart3 className="w-7 h-7 text-blue-400" />
+            <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight flex items-center gap-3">
+              <BarChart3 className="w-6 h-6 text-zinc-400" strokeWidth={1.5} />
               Classroom Analytics &amp; Activities
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
@@ -530,8 +529,8 @@ function AnalyticsContent() {
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="flex items-center gap-2 bg-black/40 border border-white/10 rounded-2xl px-3 py-1.5">
-              <span className="text-[11px] text-zinc-400 uppercase tracking-wider font-semibold">Scope:</span>
+            <div className="flex items-center gap-2 bg-[#0b0d14] border border-white/10 rounded-lg px-3 py-1.5">
+              <span className="text-xs text-zinc-400 font-medium">Scope</span>
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
@@ -560,11 +559,11 @@ function AnalyticsContent() {
 
             <button
               onClick={() => setReportModalOpen(true)}
-              className="p-2.5 rounded-2xl bg-gradient-to-r from-blue-600/20 to-purple-600/20 hover:from-blue-600/30 hover:to-purple-600/30 text-blue-200 hover:text-white border border-blue-500/30 transition flex items-center gap-1.5 text-xs font-semibold shadow-lg shadow-blue-500/10"
+              className="px-3 py-2 rounded-lg bg-[#1a1e28] hover:bg-[#222734] text-zinc-200 hover:text-white border border-white/10 transition-colors flex items-center gap-1.5 text-xs font-medium"
               title="Generate shareable and printable Executive Briefing"
             >
-              <Share2 className="w-4 h-4 text-cyan-400" />
-              <span className="hidden sm:inline">Executive Report</span>
+              <Share2 className="w-4 h-4 text-zinc-400" strokeWidth={1.5} />
+              <span className="hidden sm:inline">Executive report</span>
             </button>
 
             <div className="relative">
@@ -591,8 +590,8 @@ function AnalyticsContent() {
                       transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                       className="absolute right-0 mt-2 w-64 glass-panel bg-zinc-950/95 border border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 space-y-0.5 backdrop-blur-xl origin-top-right"
                     >
-                      <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
-                        Download CSV Reports
+                      <div className="px-3 py-1.5 text-xs font-medium text-zinc-400">
+                        Download CSV reports
                       </div>
                       <button
                         onClick={exportStudentSummary}
@@ -667,50 +666,50 @@ function AnalyticsContent() {
         </div>
       </AppleGlassCard>
 
-      {/* Primary KPI Grid with Glassmorphic Interactive Cards */}
+      {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
         {/* Average Rating */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-blue-300 transition-colors">Average Rating</span>
-          <div className="text-2xl font-black text-blue-400 font-mono tracking-tight">{summary.averageRating}</div>
-          <span className="text-[10px] text-zinc-500 font-mono block">Median: {summary.medianRating}</span>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Average rating</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{summary.averageRating}</div>
+          <span className="text-xs text-zinc-500 tabular-nums block">Median {summary.medianRating}</span>
         </div>
 
         {/* Total Solved */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-emerald-300 transition-colors">Total Solved</span>
-          <div className="text-2xl font-black text-emerald-400 font-mono tracking-tight">{summary.totalSolvedProblems}</div>
-          <span className="text-[10px] text-zinc-500 font-mono block">~{summary.averageSolvedProblems} / student</span>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Total solved</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{summary.totalSolvedProblems}</div>
+          <span className="text-xs text-zinc-500 tabular-nums block">~{summary.averageSolvedProblems} / student</span>
         </div>
 
         {/* Class Accuracy */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-purple-300 transition-colors">Solve Accuracy</span>
-          <div className="text-2xl font-black text-purple-400 font-mono tracking-tight">{stats.accuracyRate}%</div>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Solve accuracy</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{stats.accuracyRate}%</div>
           <div className="w-full bg-white/[0.08] h-1.5 rounded-full overflow-hidden mt-1">
-            <div className="bg-gradient-to-r from-purple-500 to-indigo-400 h-full rounded-full" style={{ width: `${stats.accuracyRate}%` }} />
+            <div className="bg-blue-500 h-full w-full origin-left rounded-full" style={{ transform: `scaleX(${Math.max(0, Math.min(1, stats.accuracyRate / 100))})` }} />
           </div>
         </div>
 
         {/* Active Days */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-amber-300 transition-colors">Active Coding Days</span>
-          <div className="text-2xl font-black text-amber-400 font-mono tracking-tight">{stats.activeCodersStreak}</div>
-          <span className="text-[10px] text-zinc-500 font-mono block">Last 84 days</span>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Active days</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{stats.activeCodersStreak}</div>
+          <span className="text-xs text-zinc-500 block">Last 84 days</span>
         </div>
 
         {/* Rating Range */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-cyan-300 transition-colors">Peak Rating</span>
-          <div className="text-2xl font-black text-cyan-400 font-mono tracking-tight">{summary.highestRating}</div>
-          <span className="text-[10px] text-zinc-500 font-mono block">Floor: {summary.lowestRating}</span>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Peak rating</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{summary.highestRating}</div>
+          <span className="text-xs text-zinc-500 tabular-nums block">Floor {summary.lowestRating}</span>
         </div>
 
         {/* Contests Logged */}
-        <div className="glass-card-interactive p-4 rounded-2xl space-y-1 group">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block group-hover:text-rose-300 transition-colors">Contests Logged</span>
-          <div className="text-2xl font-black text-rose-400 font-mono tracking-tight">{summary.totalContestsParticipated}</div>
-          <span className="text-[10px] text-zinc-500 font-mono block">Across all members</span>
+        <div className="glass-card p-4 rounded-xl space-y-1">
+          <span className="text-xs font-medium text-zinc-400 block">Contests logged</span>
+          <div className="text-2xl font-medium text-white tabular-nums">{summary.totalContestsParticipated}</div>
+          <span className="text-xs text-zinc-500 block">All members</span>
         </div>
       </div>
 
@@ -718,8 +717,8 @@ function AnalyticsContent() {
       <div className="glass-panel-elevated p-5 sm:p-6 rounded-3xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30">
-              <Trophy className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-white/[0.04] text-zinc-400 flex items-center justify-center border border-white/[0.08]">
+              <Trophy className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <div>
               <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
@@ -751,8 +750,8 @@ function AnalyticsContent() {
             </div>
             <div className="w-full bg-white/[0.06] h-2 rounded-full overflow-hidden">
               <div
-                className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, (summary.totalSolvedProblems / 1000) * 100)}%` }}
+                className="bg-emerald-500 h-full w-full origin-left rounded-full transition-transform duration-300 [transition-timing-function:var(--ease-apple-out)]"
+                style={{ transform: `scaleX(${Math.min(1, summary.totalSolvedProblems / 1000)})` }}
               />
             </div>
             <p className="text-[10px] text-zinc-500 font-mono">
@@ -773,12 +772,12 @@ function AnalyticsContent() {
             </div>
             <div className="w-full bg-white/[0.06] h-2 rounded-full overflow-hidden">
               <div
-                className="bg-gradient-to-r from-blue-500 to-indigo-400 h-full rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, (summary.activeStudents / Math.max(1, summary.totalStudents)) * 100)}%` }}
+                className="bg-blue-500 h-full w-full origin-left rounded-full transition-transform duration-300 [transition-timing-function:var(--ease-apple-out)]"
+                style={{ transform: `scaleX(${Math.min(1, summary.activeStudents / Math.max(1, summary.totalStudents))})` }}
               />
             </div>
-            <p className="text-[10px] text-zinc-500 font-mono">
-              {summary.totalStudents - summary.activeStudents === 0 ? 'All members active this week!' : `${summary.totalStudents - summary.activeStudents} members pending contest check-in`}
+            <p className="text-xs text-zinc-500 tabular-nums">
+              {summary.totalStudents - summary.activeStudents === 0 ? 'All members active this week' : `${summary.totalStudents - summary.activeStudents} members pending contest check-in`}
             </p>
           </div>
 
@@ -795,8 +794,8 @@ function AnalyticsContent() {
             </div>
             <div className="w-full bg-white/[0.06] h-2 rounded-full overflow-hidden">
               <div
-                className="bg-gradient-to-r from-purple-500 to-pink-500 h-full rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, (summary.averageRating / 1200) * 100)}%` }}
+                className="bg-blue-500 h-full w-full origin-left rounded-full transition-transform duration-300 [transition-timing-function:var(--ease-apple-out)]"
+                style={{ transform: `scaleX(${Math.min(1, summary.averageRating / 1200)})` }}
               />
             </div>
             <p className="text-[10px] text-zinc-500 tabular-nums">
@@ -815,7 +814,7 @@ function AnalyticsContent() {
           onChange={setActiveTab}
           options={[
             { value: 'overview', label: 'Executive Overview', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-            { value: 'ai-insights', label: 'AI Coach Intelligence', icon: <Sparkles className="w-3.5 h-3.5 text-amber-300" /> },
+            { value: 'ai-insights', label: 'AI Coach', icon: <Brain className="w-3.5 h-3.5" strokeWidth={1.5} /> },
             { value: 'activities', label: 'Activity Stream', badge: summary.recentActivity?.length || 0, icon: <Activity className="w-3.5 h-3.5" /> },
             { value: 'mastery', label: 'Topic Mastery', icon: <Target className="w-3.5 h-3.5" /> },
             { value: 'students', label: 'Student Comparison', icon: <Users className="w-3.5 h-3.5" /> },
@@ -843,15 +842,14 @@ function AnalyticsContent() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-purple-500/20">
-                  <Brain className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300">
+                  <Brain className="w-5 h-5" strokeWidth={1.5} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-white tracking-tight">AI Coach Classroom Intelligence</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-300 border border-purple-500/20 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-purple-400" />
-                      Live Telemetry Synthesis
+                    <h2 className="text-base font-medium text-white">AI Coach Classroom Intelligence</h2>
+                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-white/[0.05] text-zinc-400 border border-white/[0.08]">
+                      Live synthesis
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400">Automated diagnostic briefing on cohort momentum, algorithmic gaps, and contest readiness</p>
@@ -945,10 +943,9 @@ function AnalyticsContent() {
                 <button
                   type="submit"
                   disabled={aiLoading || !aiQuery.trim()}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-md shadow-purple-600/20"
+                  className="btn-primary px-4 py-2"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Ask Coach</span>
+                  <span>Ask coach</span>
                 </button>
               </form>
             </div>
@@ -958,8 +955,8 @@ function AnalyticsContent() {
           <div className="glass-panel-elevated p-6 sm:p-7 rounded-3xl shadow-2xl space-y-5 border border-cyan-500/20">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20">
-                  <Compass className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300">
+                  <Compass className="w-5 h-5" strokeWidth={1.5} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -975,7 +972,7 @@ function AnalyticsContent() {
               {/* Target Selector Buttons */}
               <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-2xl border border-white/10">
                 {[
-                  { rating: 1000, label: '1000 ★' },
+                  { rating: 1000, label: '1000' },
                   { rating: 1200, label: '1200 Pupil' },
                   { rating: 1400, label: '1400 Specialist' },
                   { rating: 1600, label: '1600 Expert' },
@@ -1008,30 +1005,30 @@ function AnalyticsContent() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] space-y-1">
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Target Tier</span>
-                      <div className="text-xl font-black text-cyan-400 font-mono">{targetRating} Rating</div>
-                      <span className="text-[10px] text-zinc-500">Benchmark goal</span>
+                      <span className="text-xs font-medium text-zinc-400 block">Target tier</span>
+                      <div className="text-xl font-medium text-white tabular-nums">{targetRating}</div>
+                      <span className="text-xs text-zinc-500">Benchmark goal</span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] space-y-1">
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Qualified Members</span>
-                      <div className="text-xl font-black text-emerald-400 font-mono">
+                    <div className="p-3.5 rounded-xl bg-[#161a24] border border-white/[0.08] space-y-1">
+                      <span className="text-xs font-medium text-zinc-400 block">Qualified members</span>
+                      <div className="text-xl font-medium text-emerald-400 tabular-nums">
                         {studentsAtOrAbove.length} / {studentsList.length}
                       </div>
-                      <span className="text-[10px] text-zinc-500">
+                      <span className="text-xs text-zinc-500 tabular-nums">
                         {studentsList.length > 0 ? Math.round((studentsAtOrAbove.length / studentsList.length) * 100) : 0}% achieved
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] space-y-1">
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Cohort Deficit</span>
-                      <div className="text-xl font-black text-amber-400 font-mono">+{totalDeficit} pts</div>
-                      <span className="text-[10px] text-zinc-500">~{avgDeficit} pts / student</span>
+                    <div className="p-3.5 rounded-xl bg-[#161a24] border border-white/[0.08] space-y-1">
+                      <span className="text-xs font-medium text-zinc-400 block">Cohort deficit</span>
+                      <div className="text-xl font-medium text-amber-400 tabular-nums">+{totalDeficit} pts</div>
+                      <span className="text-xs text-zinc-500 tabular-nums">~{avgDeficit} pts / student</span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] space-y-1">
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Estimated Rounds</span>
-                      <div className="text-xl font-black text-purple-400 font-mono">~{estimatedContests} Contests</div>
+                    <div className="p-3.5 rounded-xl bg-[#161a24] border border-white/[0.08] space-y-1">
+                      <span className="text-xs font-medium text-zinc-400 block">Estimated rounds</span>
+                      <div className="text-xl font-medium text-white tabular-nums">~{estimatedContests}</div>
                       <span className="text-[10px] text-zinc-500">At +65 pts / round pace</span>
                     </div>
                   </div>
@@ -1073,12 +1070,10 @@ function AnalyticsContent() {
                               </div>
                               <div className="w-full bg-white/[0.06] h-1.5 rounded-full overflow-hidden">
                                 <div
-                                  className={`h-full rounded-full transition-all duration-500 ${
-                                    isAchieved
-                                      ? 'bg-emerald-400'
-                                      : 'bg-gradient-to-r from-cyan-500 to-blue-500'
+                                  className={`h-full w-full origin-left rounded-full transition-transform duration-300 [transition-timing-function:var(--ease-apple-out)] ${
+                                    isAchieved ? 'bg-emerald-500' : 'bg-blue-500'
                                   }`}
-                                  style={{ width: `${pct}%` }}
+                                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }}
                                 />
                               </div>
                             </div>
@@ -2242,28 +2237,28 @@ function AnalyticsContent() {
 
           {/* Efficiency Benchmarks */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="glass-panel p-5 rounded-2xl border border-white/[0.08] space-y-1">
-              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Fastest Solve Runtime</span>
-              <div className="text-2xl font-black text-emerald-400 font-mono">
+            <div className="glass-panel p-5 rounded-xl space-y-1">
+              <span className="text-xs font-medium text-zinc-400 block">Fastest solve runtime</span>
+              <div className="text-2xl font-medium text-white tabular-nums">
                 {stats.fastestSolveTimeMs ? `${stats.fastestSolveTimeMs} ms` : '15 ms'}
               </div>
-              <span className="text-[10px] text-zinc-500 block">High algorithmic efficiency</span>
+              <span className="text-xs text-zinc-500 block">Best observed execution</span>
             </div>
 
-            <div className="glass-panel p-5 rounded-2xl border border-white/[0.08] space-y-1">
-              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Hardest Problem Solved</span>
-              <div className="text-lg font-black text-purple-400 truncate">
-                {stats.hardestProblemSolved?.name || 'AghaBalaSar (★ 1800)'}
+            <div className="glass-panel p-5 rounded-xl space-y-1">
+              <span className="text-xs font-medium text-zinc-400 block">Hardest problem solved</span>
+              <div className="text-lg font-medium text-white truncate">
+                {stats.hardestProblemSolved?.name || '—'}
               </div>
-              <span className="text-[10px] text-zinc-500 block">
-                Solved by {stats.hardestProblemSolved?.solvedBy || 'Gennady Korotkevich'}
+              <span className="text-xs text-zinc-500 block">
+                {stats.hardestProblemSolved?.solvedBy ? `Solved by ${stats.hardestProblemSolved.solvedBy}` : 'No rated solves yet'}
               </span>
             </div>
 
-            <div className="glass-panel p-5 rounded-2xl border border-white/[0.08] space-y-1">
-              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Telemetry Coverage</span>
-              <div className="text-2xl font-black text-blue-400 font-mono">100%</div>
-              <span className="text-[10px] text-zinc-500 block">All student status synched</span>
+            <div className="glass-panel p-5 rounded-xl space-y-1">
+              <span className="text-xs font-medium text-zinc-400 block">Telemetry coverage</span>
+              <div className="text-2xl font-medium text-white tabular-nums">100%</div>
+              <span className="text-xs text-zinc-500 block">All student status synced</span>
             </div>
           </div>
         </div>
@@ -2278,15 +2273,14 @@ function AnalyticsContent() {
           <AppleGlassCard elevation="elevated" padding="lg" className="space-y-5 border-purple-500/25">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
-                  <Brain className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300 shrink-0">
+                  <Brain className="w-5 h-5" strokeWidth={1.5} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-semibold text-white tracking-tight">AI Coach Telemetry Cockpit</h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/25 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-purple-400" />
-                      Active AI Advisor
+                    <h2 className="text-lg font-medium text-white">AI Coach Telemetry Cockpit</h2>
+                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-white/[0.05] text-zinc-400 border border-white/[0.08]">
+                      Active advisor
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400">Deep telemetry diagnostics, student intervention triggers, and algorithmic drill sets</p>
@@ -2308,9 +2302,9 @@ function AnalyticsContent() {
             {/* AI Diagnosis Report Box */}
             <div className="p-5 rounded-2xl bg-black/40 border border-white/[0.08] space-y-3">
               <div className="flex items-center justify-between border-b border-white/[0.06] pb-2 text-xs">
-                <span className="font-semibold text-purple-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  Live Classroom Diagnostic Briefing
+                <span className="font-medium text-zinc-200 flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                  Live classroom diagnostic briefing
                 </span>
                 <span className="text-[10px] text-zinc-500 tabular-nums">Updated just now</span>
               </div>
@@ -2385,9 +2379,8 @@ function AnalyticsContent() {
                 <button
                   type="submit"
                   disabled={aiLoading || !aiQuery.trim()}
-                  className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-purple-600/20 disabled:opacity-50"
+                  className="btn-primary px-5 py-2.5"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
                   <span>Submit</span>
                 </button>
               </form>
@@ -2399,7 +2392,7 @@ function AnalyticsContent() {
                 </div>
                 {aiHistory.length === 0 ? (
                   <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/[0.05] text-center text-xs text-zinc-500">
-                    No custom questions asked yet. Click any suggested prompt above or type your question!
+                    Ask a question or pick a prompt above
                   </div>
                 ) : (
                   aiHistory.map((item, idx) => (
@@ -2543,7 +2536,7 @@ function AnalyticsContent() {
                 className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-xs font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
               >
                 {reportCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{reportCopied ? 'Copied Markdown!' : 'Copy Markdown'}</span>
+                <span>{reportCopied ? 'Copied markdown' : 'Copy markdown'}</span>
               </button>
 
               <button
@@ -2582,9 +2575,9 @@ function AnalyticsContent() {
 
           {/* AI Executive Assessment */}
           <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-            <span className="caption-label text-[11px] text-purple-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-              AI Diagnostic Summary
+            <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
+              <Brain className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+              AI diagnostic summary
             </span>
             <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
               {aiAnalysis || 'Classroom active and progressing on schedule.'}
@@ -2598,7 +2591,7 @@ function AnalyticsContent() {
             </span>
             <div className="rounded-2xl border border-white/10 overflow-hidden">
               <table className="w-full text-left text-xs tabular-nums">
-                <thead className="bg-white/[0.05] text-[10px] font-bold uppercase text-zinc-400">
+                <thead className="bg-white/[0.04] text-xs font-medium text-zinc-400">
                   <tr>
                     <th className="py-2.5 px-3">#</th>
                     <th className="py-2.5 px-3">Student</th>

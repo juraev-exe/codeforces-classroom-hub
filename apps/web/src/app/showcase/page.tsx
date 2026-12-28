@@ -3,29 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  Sparkles,
   ArrowRight,
   CheckCircle2,
-  Trophy,
-  Users,
   BookOpen,
   Bot,
-  Zap,
-  ShieldCheck,
-  BarChart3,
-  ExternalLink,
-  Star,
   Check,
-  ChevronRight,
-  TrendingUp,
   Radio,
-  FileCode,
-  Laptop,
-  Flame,
   Send,
   X,
-  Mail,
-  Building,
   CreditCard,
   Wallet,
 } from 'lucide-react';
@@ -122,148 +107,127 @@ export default function ShowcasePage() {
   }
 
   return (
-    <div className="space-y-16 pb-20">
-      {/* Ambient background glow */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[650px] h-[350px] bg-gradient-to-b from-blue-600/20 via-indigo-600/10 to-transparent blur-3xl pointer-events-none -z-10" />
-
+    <div className="space-y-20 pb-20">
       {/* SECTION 1: HERO HEADER */}
-      <section className="text-center space-y-6 pt-6 max-w-4xl mx-auto px-4">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold uppercase tracking-wider shadow-sm shadow-blue-500/10">
-          <Sparkles className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
-          <span>The Next-Gen Competitive Programming Hub</span>
+      <section className="max-w-5xl mx-auto pt-8 sm:pt-12 px-4 space-y-10">
+        <div className="space-y-5 max-w-2xl">
+          <h1 className="text-4xl sm:text-5xl font-medium text-white tracking-tight leading-[1.08]">
+            Track Codeforces classes without spreadsheets
+          </h1>
+
+          <p className="text-base sm:text-lg text-zinc-400 leading-relaxed max-w-xl">
+            Monitor student submissions, verify homework problem sets against Accepted verdicts, sync contest ratings, and send updates through Telegram.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => openDemoModal('Academy Pro ($79/mo)')}
+              className="btn-primary h-11 px-6 text-sm"
+            >
+              <span>Request academy pilot</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center h-11 px-6 rounded-lg bg-[#1a1e28] hover:bg-[#222734] border border-white/10 text-zinc-100 font-medium text-sm transition-colors"
+            >
+              Open live dashboard
+            </Link>
+          </div>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight leading-[1.15]">
-          Turn Codeforces Into Your Academy&apos;s{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-300">
-            Automated Training OS
-          </span>
-        </h1>
-
-        <p className="text-base sm:text-lg text-zinc-300 max-w-2xl mx-auto leading-relaxed">
-          Monitor student submissions live, automate problem set grading, sync contest ratings, and empower coaches with an intelligent Telegram assistant.
-        </p>
-
-        {/* CTA Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
-          <button
-            type="button"
-            onClick={() => openDemoModal('Academy Pro ($79/mo)')}
-            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-xl shadow-blue-600/35 transition-all active:scale-[0.98] flex items-center justify-center gap-2 group"
-          >
-            <span>Request Academy Pilot</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          <Link
-            href="/"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-white font-semibold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            <Laptop className="w-4 h-4 text-blue-400" />
-            <span>Open Live Dashboard</span>
-          </Link>
-
-          <a
-            href="https://t.me/CodeForcesStudents_Bot"
-            target="_blank"
-            rel="noreferrer"
-            className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-white font-semibold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            <Bot className="w-4 h-4 text-emerald-400" />
-            <span>Test Bot</span>
-          </a>
-        </div>
-
-        {/* Social Proof Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-10 border-t border-white/[0.08] text-left">
-          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">15+ hrs</div>
-            <div className="text-xs text-zinc-400 mt-1">Saved weekly per coach</div>
+        {/* Concrete Product Capabilities */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 border-t border-white/[0.08]">
+          <div className="p-4 rounded-xl bg-[#11141c] border border-white/[0.08]">
+            <div className="text-lg font-medium text-white font-mono">API sync</div>
+            <div className="text-xs text-zinc-400 mt-1">Official Codeforces ratings and verdicts</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono">100%</div>
-            <div className="text-xs text-zinc-400 mt-1">Automated AC verification</div>
+          <div className="p-4 rounded-xl bg-[#11141c] border border-white/[0.08]">
+            <div className="text-lg font-medium text-white font-mono">AC checks</div>
+            <div className="text-xs text-zinc-400 mt-1">Automatic problem set verification</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <div className="text-2xl sm:text-3xl font-extrabold text-blue-400 font-mono">+180</div>
-            <div className="text-xs text-zinc-400 mt-1">Avg rating gain / semester</div>
+          <div className="p-4 rounded-xl bg-[#11141c] border border-white/[0.08]">
+            <div className="text-lg font-medium text-white font-mono">Telegram</div>
+            <div className="text-xs text-zinc-400 mt-1">Contest alerts and coach digests</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-            <div className="text-2xl sm:text-3xl font-extrabold text-amber-400 font-mono">3-Click</div>
-            <div className="text-xs text-zinc-400 mt-1">Student self-onboarding</div>
+          <div className="p-4 rounded-xl bg-[#11141c] border border-white/[0.08]">
+            <div className="text-lg font-medium text-white font-mono">CSV export</div>
+            <div className="text-xs text-zinc-400 mt-1">Rosters, logs, and topic reports</div>
           </div>
         </div>
       </section>
 
       {/* SECTION 2: CORE VALUE PROPOSITIONS */}
-      <section className="space-y-8 max-w-6xl mx-auto px-4">
-        <div className="text-center space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Features Built For Scale</span>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+      <section className="space-y-8 max-w-5xl mx-auto px-4">
+        <div className="space-y-2">
+          <span className="text-xs font-medium text-zinc-400">Built for coaches</span>
+          <h2 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">
             Everything your coaching staff needs
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Card 1 */}
-          <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] hover:border-blue-500/30 transition-all duration-300 space-y-4 group">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-105 transition-transform">
-              <Radio className="w-6 h-6" />
+          <div className="glass-panel p-6 rounded-2xl space-y-4">
+            <div className="w-10 h-10 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300">
+              <Radio className="w-5 h-5" strokeWidth={1.5} />
             </div>
-            <h3 className="text-lg font-bold text-white tracking-tight">Live Telemetry & Solvers</h3>
+            <h3 className="text-base font-medium text-white">Live telemetry and solvers</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Real-time submission radar tracks who is currently coding, problem difficulty tags, verdict breakdowns (AC, WA, TLE), and delta ratings.
+              Real-time submission feed tracks who is working, stuck, or silent, with problem difficulty tags, verdicts, and rating deltas.
             </p>
-            <ul className="space-y-2 text-xs text-zinc-300 pt-2 border-t border-white/[0.05]">
+            <ul className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-white/[0.08]">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Zero manual spreadsheet tracking</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                <span>No manual spreadsheet tracking</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Live radar shows active coders</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                <span>Sticking points flagged automatically</span>
               </li>
             </ul>
           </div>
 
           {/* Card 2 */}
-          <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] hover:border-purple-500/30 transition-all duration-300 space-y-4 group">
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-105 transition-transform">
-              <BookOpen className="w-6 h-6" />
+          <div className="glass-panel p-6 rounded-2xl space-y-4">
+            <div className="w-10 h-10 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300">
+              <BookOpen className="w-5 h-5" strokeWidth={1.5} />
             </div>
-            <h3 className="text-lg font-bold text-white tracking-tight">Homework & Problem Sets</h3>
+            <h3 className="text-base font-medium text-white">Homework and problem sets</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Assign targeted Div. 2/3 problem sets with deadlines. Automatic cross-referencing marks problems completed as soon as a student gets Accepted.
+              Assign targeted Div. 2/3 problem sets with deadlines. Cross-referencing marks problems solved as soon as a student gets Accepted.
             </p>
-            <ul className="space-y-2 text-xs text-zinc-300 pt-2 border-t border-white/[0.05]">
+            <ul className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-white/[0.08]">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
                 <span>Individual solver checklists</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>1-click Telegram announcement generator</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                <span>Copy-ready Telegram announcements</span>
               </li>
             </ul>
           </div>
 
           {/* Card 3 */}
-          <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-white/[0.08] hover:border-emerald-500/30 transition-all duration-300 space-y-4 group">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
-              <Bot className="w-6 h-6" />
+          <div className="glass-panel p-6 rounded-2xl space-y-4">
+            <div className="w-10 h-10 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300">
+              <Bot className="w-5 h-5" strokeWidth={1.5} />
             </div>
-            <h3 className="text-lg font-bold text-white tracking-tight">Telegram Bot Co-Pilot</h3>
+            <h3 className="text-base font-medium text-white">Telegram bot</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Students onboard in seconds via an interactive 3-step Telegram wizard. Coaches receive upcoming round reminders and instant leaderboard queries.
+              Students join with a class code and coaches receive upcoming round alerts, student questions, and instant leaderboard queries.
             </p>
-            <ul className="space-y-2 text-xs text-zinc-300 pt-2 border-t border-white/[0.05]">
+            <ul className="space-y-2 text-xs text-zinc-300 pt-3 border-t border-white/[0.08]">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Interactive /register and /start flows</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                <span>Guided /join and /start flows</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Automated contest round notifications</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                <span>Automated contest round notices</span>
               </li>
             </ul>
           </div>
@@ -272,22 +236,22 @@ export default function ShowcasePage() {
 
       {/* SECTION 3: COMMERCIAL PRICING TIERS */}
       <section className="space-y-8 max-w-5xl mx-auto px-4">
-        <div className="text-center space-y-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Commercial Packages</span>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Simple, transparent SaaS pricing
+        <div className="space-y-3">
+          <span className="text-xs font-medium text-zinc-400">Packages</span>
+          <h2 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">
+            Simple pricing
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-400">Equip your coaching team with high-impact software.</p>
+          <p className="text-xs sm:text-sm text-zinc-400">Equip your coaching team with focused classroom tooling.</p>
 
           {/* Billing & Currency Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-3">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             {/* Billing Switch */}
-            <div className="inline-flex items-center gap-2 p-1 rounded-full bg-white/[0.04] border border-white/10 text-xs">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141c] border border-white/[0.08] text-xs">
               <button
                 type="button"
                 onClick={() => setAnnualBilling(false)}
-                className={`px-3.5 py-1.5 rounded-full font-semibold transition ${
-                  !annualBilling ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                  !annualBilling ? 'bg-[#1a1e28] text-white border border-white/[0.12]' : 'text-zinc-400 hover:text-white border border-transparent'
                 }`}
               >
                 Monthly
@@ -295,85 +259,70 @@ export default function ShowcasePage() {
               <button
                 type="button"
                 onClick={() => setAnnualBilling(true)}
-                className={`px-3.5 py-1.5 rounded-full font-semibold transition flex items-center gap-1.5 ${
-                  annualBilling ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5 ${
+                  annualBilling ? 'bg-[#1a1e28] text-white border border-white/[0.12]' : 'text-zinc-400 hover:text-white border border-transparent'
                 }`}
               >
                 <span>Annual</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/30 text-emerald-300 font-bold">Save 20%</span>
+                <span className="text-[11px] text-emerald-400 font-mono">-20%</span>
               </button>
             </div>
 
             {/* Currency Selector */}
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.04] border border-white/10 text-xs">
-              <button
-                type="button"
-                onClick={() => setCurrency('USD')}
-                className={`px-3 py-1.5 rounded-full font-semibold transition ${
-                  currency === 'USD' ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                USD ($)
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrency('UZS')}
-                className={`px-3 py-1.5 rounded-full font-semibold transition ${
-                  currency === 'UZS' ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                UZS (so&apos;m)
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrency('EUR')}
-                className={`px-3 py-1.5 rounded-full font-semibold transition ${
-                  currency === 'EUR' ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                EUR (€)
-              </button>
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141c] border border-white/[0.08] text-xs">
+              {(['USD', 'UZS', 'EUR'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setCurrency(code)}
+                  className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                    currency === code ? 'bg-[#1a1e28] text-white border border-white/[0.12]' : 'text-zinc-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
           {/* Plan 1: Starter */}
-          <div className="glass-panel p-6 rounded-3xl border border-white/[0.08] flex flex-col justify-between space-y-6">
+          <div className="glass-panel p-6 rounded-2xl flex flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div>
-                <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Independent Coach</span>
-                <h3 className="text-xl font-bold text-white mt-1">Starter</h3>
-                <p className="text-xs text-zinc-400 mt-1">Ideal for solo tutors and small competitive programming clubs.</p>
+                <span className="text-xs text-zinc-400">Independent coach</span>
+                <h3 className="text-xl font-medium text-white mt-1">Starter</h3>
+                <p className="text-xs text-zinc-400 mt-1">For solo tutors and small competitive programming clubs.</p>
               </div>
 
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl sm:text-4xl font-extrabold text-white font-mono">
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-3xl font-medium text-white font-mono">
                   {PRICING.starter[currency][annualBilling ? 'annual' : 'monthly']}
                 </span>
-                <span className="text-xs text-zinc-400 font-medium">/ month</span>
+                <span className="text-xs text-zinc-400">/ month</span>
               </div>
 
-              <ul className="space-y-2.5 text-xs text-zinc-300 pt-4 border-t border-white/[0.06]">
+              <ul className="space-y-2.5 text-xs text-zinc-300 pt-4 border-t border-white/[0.08]">
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>1 Active Classroom</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>1 active classroom</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Up to 30 Enrolled Students</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Up to 30 enrolled students</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Live Leaderboard & Roster</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Live leaderboard and roster</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Telegram Bot Integration</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Telegram bot integration</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>CSV Roster Exports</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>CSV roster exports</span>
                 </li>
               </ul>
             </div>
@@ -381,56 +330,56 @@ export default function ShowcasePage() {
             <button
               type="button"
               onClick={() => openDemoModal(`Starter (${PRICING.starter[currency][annualBilling ? 'annual' : 'monthly']}/mo)`)}
-              className="w-full py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white font-semibold text-xs text-center transition block active:scale-[0.98]"
+              className="w-full py-2.5 rounded-lg bg-[#1a1e28] hover:bg-[#222734] border border-white/10 text-white font-medium text-xs transition-colors"
             >
-              Start Coach Pilot
+              Start coach pilot
             </button>
           </div>
 
           {/* Plan 2: Academy Pro (Featured) */}
-          <div className="glass-panel p-6 sm:p-7 rounded-3xl border-2 border-blue-500 shadow-2xl shadow-blue-500/15 flex flex-col justify-between space-y-6 relative bg-gradient-to-b from-blue-500/[0.08] to-transparent">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
-              Most Popular
+          <div className="glass-panel p-6 rounded-2xl border-blue-500/50 bg-[#141822] flex flex-col justify-between space-y-6 relative">
+            <div className="absolute -top-2.5 left-6 px-2.5 py-0.5 rounded bg-blue-600 text-white text-xs font-medium">
+              Popular
             </div>
 
             <div className="space-y-4">
               <div>
-                <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">CP Academy</span>
-                <h3 className="text-xl font-bold text-white mt-1">Academy Pro</h3>
-                <p className="text-xs text-zinc-300 mt-1">For competitive programming centers and Olympiad teams.</p>
+                <span className="text-xs text-blue-400">CP academy</span>
+                <h3 className="text-xl font-medium text-white mt-1">Academy Pro</h3>
+                <p className="text-xs text-zinc-400 mt-1">For competitive programming centers and Olympiad teams.</p>
               </div>
 
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl sm:text-4xl font-extrabold text-white font-mono">
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-3xl font-medium text-white font-mono">
                   {PRICING.pro[currency][annualBilling ? 'annual' : 'monthly']}
                 </span>
-                <span className="text-xs text-zinc-400 font-medium">/ month</span>
+                <span className="text-xs text-zinc-400">/ month</span>
               </div>
 
               <ul className="space-y-2.5 text-xs text-zinc-200 pt-4 border-t border-white/[0.08]">
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span><strong>Unlimited</strong> Classrooms</span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>Unlimited classrooms</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span>Up to 150 Students</span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>Up to 150 students</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span><strong>Auto-Grading Problem Sets</strong></span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>Auto-graded problem sets</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span>AI Coach Diagnosis (Gemini Flash)</span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>AI coach diagnostics</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span>Printable Executive Report Cards</span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>Printable report cards</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span>Telegram Round Reminders</span>
+                  <Check className="w-4 h-4 text-blue-400 shrink-0" strokeWidth={1.5} />
+                  <span>Telegram round reminders</span>
                 </li>
               </ul>
             </div>
@@ -438,48 +387,48 @@ export default function ShowcasePage() {
             <button
               type="button"
               onClick={() => openDemoModal(`Academy Pro (${PRICING.pro[currency][annualBilling ? 'annual' : 'monthly']}/mo)`)}
-              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs text-center shadow-lg shadow-blue-600/30 transition block active:scale-[0.98]"
+              className="btn-primary w-full py-2.5"
             >
-              Start 14-Day Free Pilot
+              Start 14-day pilot
             </button>
           </div>
 
           {/* Plan 3: Enterprise */}
-          <div className="glass-panel p-6 rounded-3xl border border-white/[0.08] flex flex-col justify-between space-y-6">
+          <div className="glass-panel p-6 rounded-2xl flex flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div>
-                <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Universities & National Teams</span>
-                <h3 className="text-xl font-bold text-white mt-1">Enterprise</h3>
+                <span className="text-xs text-zinc-400">Universities and national teams</span>
+                <h3 className="text-xl font-medium text-white mt-1">Enterprise</h3>
                 <p className="text-xs text-zinc-400 mt-1">Custom infrastructure for high-scale CP bootcamps and universities.</p>
               </div>
 
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl sm:text-4xl font-extrabold text-white font-mono">
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-3xl font-medium text-white font-mono">
                   {PRICING.enterprise[currency][annualBilling ? 'annual' : 'monthly']}
                 </span>
-                <span className="text-xs text-zinc-400 font-medium">/ month</span>
+                <span className="text-xs text-zinc-400">/ month</span>
               </div>
 
-              <ul className="space-y-2.5 text-xs text-zinc-300 pt-4 border-t border-white/[0.06]">
+              <ul className="space-y-2.5 text-xs text-zinc-300 pt-4 border-t border-white/[0.08]">
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Unlimited Students & Coaches</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Unlimited students and coaches</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Dedicated Bot Instance & Domain</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Dedicated bot instance and domain</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Custom Export Integrations</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Custom export integrations</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>ACMP.ru & Codeforces Multi-Sync</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>ACMP.ru and Codeforces sync</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>24/7 Dedicated Support SLA</span>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                  <span>Dedicated support SLA</span>
                 </li>
               </ul>
             </div>
@@ -487,45 +436,38 @@ export default function ShowcasePage() {
             <button
               type="button"
               onClick={() => openDemoModal(`Enterprise (${PRICING.enterprise[currency][annualBilling ? 'annual' : 'monthly']}/mo)`)}
-              className="w-full py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white font-semibold text-xs text-center transition block active:scale-[0.98]"
+              className="w-full py-2.5 rounded-lg bg-[#1a1e28] hover:bg-[#222734] border border-white/10 text-white font-medium text-xs transition-colors"
             >
-              Contact Enterprise Sales
+              Contact sales
             </button>
           </div>
         </div>
       </section>
 
       {/* SECTION 4: FINAL CALL TO ACTION */}
-      <section className="glass-panel rounded-3xl p-8 sm:p-12 text-center max-w-4xl mx-auto border border-blue-500/20 relative overflow-hidden space-y-6">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-transparent to-purple-600/10 pointer-events-none" />
-        <div className="space-y-2 relative">
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Ready to upgrade your classroom workflow?
+      <section className="glass-panel rounded-2xl p-8 sm:p-10 max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h2 className="text-2xl font-medium text-white tracking-tight">
+            Ready to move your class off spreadsheets?
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
-            Zero complex server setup required. Run on Vercel with one-click Codeforces synchronization.
+          <p className="text-xs sm:text-sm text-zinc-400 max-w-lg">
+            Runs on Vercel with direct Codeforces synchronization and Telegram alerts.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2 relative">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => openDemoModal('Academy Pro ($79/mo)')}
-            className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30 transition active:scale-[0.98]"
+            className="btn-primary px-5 py-2.5"
           >
-            Request Academy Pilot
+            Request academy pilot
           </button>
           <Link
             href="/"
-            className="px-6 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white font-semibold text-xs transition active:scale-[0.98]"
+            className="px-5 py-2.5 rounded-lg bg-[#1a1e28] hover:bg-[#222734] border border-white/10 text-white font-medium text-xs transition-colors"
           >
-            Open Live Classroom
-          </Link>
-          <Link
-            href="/assignments"
-            className="px-6 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white font-semibold text-xs transition active:scale-[0.98]"
-          >
-            Explore Problem Sets
+            Open dashboard
           </Link>
         </div>
       </section>
@@ -547,9 +489,9 @@ export default function ShowcasePage() {
                   <CheckCircle2 className="w-7 h-7" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-xl font-bold text-white tracking-tight">Pilot Request Received!</h3>
+                  <h3 className="text-xl font-medium text-white tracking-tight">Pilot request received</h3>
                   <p className="text-xs text-zinc-300 max-w-xs mx-auto">
-                    Thank you! An instant alert has been sent to Coach Abubakr. We will reach out to get your classroom activated.
+                    An alert has been sent to Coach Abubakr. We will reach out to activate your classroom.
                   </p>
                 </div>
 
@@ -563,7 +505,7 @@ export default function ShowcasePage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 font-semibold border border-blue-500/30 transition"
                   >
                     <Bot className="w-4 h-4" />
-                    <span>Chat with @AbubakrJ on Telegram ↗</span>
+                    <span>Chat with @AbubakrJ on Telegram</span>
                   </a>
                 </div>
 
