@@ -44,3 +44,8 @@ Thumbs.db
 classroom_data.json
 apps/web/classroom_data.json
 *.real_backup.json
+
+# Local tool folders
+.agents/
+.claude/
+.playwright-mcp/

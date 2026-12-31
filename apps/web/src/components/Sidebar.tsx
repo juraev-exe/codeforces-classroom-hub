@@ -22,7 +22,6 @@ import {
   Settings,
   BookOpen,
   Code2,
-  Compass,
   Search,
   Activity,
   MessageCircleQuestion,
@@ -68,7 +67,6 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/login', label: 'Sign In', icon: LogIn },
       { href: '/join', label: 'Join a Class', icon: Link2 },
-      { href: '/showcase', label: 'Product Tour', icon: Compass },
       { href: '/telegram', label: 'Telegram Bot', icon: Bot },
       { href: '/settings', label: 'Settings', icon: Settings },
     ],
@@ -93,7 +91,7 @@ export function Sidebar() {
     .map((group) => ({
       ...group,
       items: group.items.filter(({ href }) =>
-        role && pageAllowed(href, null) ? role === 'teacher' && href === '/showcase' : pageAllowed(href, role)
+        role && pageAllowed(href, null) ? false : pageAllowed(href, role)
       ),
     }))
     .filter((group) => group.items.length > 0);

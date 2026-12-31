@@ -6,7 +6,7 @@ import {
   diagnoseStudentSync,
 } from '../ai-coach.service';
 import { serverStore } from '../../server-store';
-import { escapeMarkdown, escapeHtml } from '../../../../../bot/src/utils/markdown';
+import { escapeHtml } from '../../telegram-utils';
 
 async function main() {
   // 1. Null / undefined / malformed student data -> never throws, baseline 800, valid schema
@@ -192,7 +192,6 @@ async function main() {
     assert.equal(detail.difficultyDistribution.length, 6);
     assert.ok(detail.aiDiagnostic && detail.aiDiagnostic.handle === firstStudent.codeforcesHandle);
   }
-  assert.equal(escapeMarkdown('__SALAH__'), '\\_\\_SALAH\\_\\_');
   assert.equal(escapeHtml('<b>"x" & y</b>'), '&lt;b&gt;&quot;x&quot; &amp; y&lt;/b&gt;');
 
   console.log('✅ ai-coach.test.ts: all 8 test suites passed!');

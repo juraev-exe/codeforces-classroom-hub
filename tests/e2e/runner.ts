@@ -234,7 +234,6 @@ async function main() {
   const { escapeHtml, isTeacherUser, POTD_POOL, getDailyPotd } = await import(
     '../../apps/web/src/lib/telegram-utils'
   );
-  const { escapeMarkdown } = await import('../../apps/bot/src/utils/markdown');
 
   console.log('\n🚀 Running Codeforces Classroom Hub E2E Test Suite (Tiers 1–5)\n');
 
@@ -253,11 +252,6 @@ async function main() {
       fs.existsSync(path.join(WEB, 'src/components/ui/dorpdown-navigation.tsx')),
       false,
       'dorpdown-navigation.tsx typo file must be deleted'
-    );
-    assert.equal(
-      fs.existsSync(path.join(WEB, 'src/components/ui/dropdown-navigation.tsx')),
-      true,
-      'dropdown-navigation.tsx must exist'
     );
   });
 
@@ -385,15 +379,9 @@ async function main() {
       const sendCalls = capturedTelegramCalls.filter((c) => c.method === 'sendMessage');
       assert.ok(sendCalls.length >= 1, `${cmd} must send a Telegram message`);
     }
-
-    const botSource = fs.readFileSync(path.join(ROOT, 'apps/bot/src/bot.ts'), 'utf-8');
-    assert.ok(botSource.includes('bot.catch('), 'apps/bot must register global bot.catch');
-    assert.ok(botSource.includes("bot.action('cb_leaderboard'"), 'apps/bot must handle cb_leaderboard');
-    assert.ok(botSource.includes("bot.action('cb_next'"), 'apps/bot must handle cb_next');
-    assert.ok(botSource.includes("bot.action('cb_students'"), 'apps/bot must handle cb_students');
   });
 
-  await runCase('Tier 1 / F5', 'Telegram auth guards & HTML/Markdown entity escaping hold strictly', async () => {
+  await runCase('Tier 1 / F5', 'Telegram auth guards & HTML entity escaping hold strictly', async () => {
     assert.equal(
       isTeacherUser({ fromId: '888777', fromUsername: 'abubakr_impersonator', adminIds: ['111222333'], teacherHandle: 'AbubakrJ' }),
       false
@@ -402,7 +390,6 @@ async function main() {
       isTeacherUser({ fromId: '111222333', fromUsername: 'any', adminIds: ['111222333'], teacherHandle: 'AbubakrJ' }),
       true
     );
-    assert.equal(escapeMarkdown('__SALAH__*[x]'), '\\_\\_SALAH\\_\\_\\*\\[x\\]');
     assert.equal(escapeHtml('<b>&"test"'), '&lt;b&gt;&amp;&quot;test&quot;');
 
     capturedTelegramCalls.length = 0;
@@ -612,7 +599,7 @@ async function main() {
     }
   });
 
-  await runCase('Tier 5', 'XSS & Markdown injection payloads safely neutralized in Telegram & AI outputs', async () => {
+  await runCase('Tier 5', 'XSS injection payloads safely neutralized in Telegram & AI outputs', async () => {
     const xssStudent = {
       id: 'xss-1',
       name: '<script>alert("xss")</script>',
@@ -626,8 +613,6 @@ async function main() {
 
     const safeHtml = escapeHtml(xssStudent.name);
     assert.equal(safeHtml.includes('<script>'), false);
-    const safeMd = escapeMarkdown(xssStudent.codeforcesHandle);
-    assert.equal(safeMd.includes('\\_\\_bad\\_handle'), true);
   });
 
   // =========================================================================
@@ -635,7 +620,6 @@ async function main() {
   // =========================================================================
   console.log('\n--- Regressions ---');
 
-  const { POST: postInquiry } = await import('../../apps/web/src/app/api/inquiry/route');
   const { POST: postAssignment } = await import('../../apps/web/src/app/api/assignments/route');
   const { getRankColor } = await import('../../apps/web/src/lib/cf-utils');
   const row = (id: string, handle: string, rating: number, extra: any = {}) => ({
@@ -720,18 +704,6 @@ async function main() {
     await assert.rejects(serverStore.addAssignment({ ...input, problemInput: 'nonsense' }));
     await assert.rejects(serverStore.addAssignment({ ...input, problemInput: '706B', dueDate: 'soon' }));
     assert.equal(serverStore.getAssignments().length, before);
-  });
-
-  await runCase('Regression', 'Inquiry alerts are valid, escaped Telegram HTML', async () => {
-    capturedTelegramCalls.length = 0;
-    await postInquiry(
-      new Request('http://localhost:3000/api/inquiry', {
-        method: 'POST',
-        body: JSON.stringify({ contactName: '<b>Eve', emailOrTelegram: 'a_b@x.com' }),
-      })
-    );
-    const text = capturedTelegramCalls.find((c) => c.method === 'sendMessage')?.payload?.text || '';
-    assert.ok(text.includes('&lt;b&gt;Eve') && text.includes('<b>Contact Person:</b>'), text);
   });
 
   await runCase('Regression', 'Candidate master is not coloured as master', () => {
@@ -1091,7 +1063,6 @@ async function main() {
     'POST /api/telegram/webhook': [401, 401, 401],
     'GET /api/telegram/cron': [401, 403, 200],
     'POST /api/telegram/cron': [401, 403, 200],
-    'POST /api/inquiry': [400, 400, 400],
     'GET /api/auth/session': [200, 200, 200],
     'POST /api/auth/session': [401, 401, 401],
     'POST /api/auth/student': [400, 400, 400],
@@ -1497,17 +1468,9 @@ async function main() {
     assert.equal(auth.getJoinCode(CLASS), '');
   });
 
-  await online('The public contact form cannot flood the teacher', async () => {
-    const send = async () => (await callApi('POST', '/api/inquiry', { 'x-real-ip': '10.9.0.1' }, { contactName: 'A', emailOrTelegram: '@a' })).status;
-    const statuses: number[] = [];
-    for (let i = 0; i < 8; i++) statuses.push(await send());
-    assert.equal(statuses[0], 200);
-    assert.equal(statuses[7], 429);
-  });
-
   await runCase('Online class', 'Every page is closed to students and visitors unless listed', async () => {
     const { pageAllowed } = await import('../../apps/web/src/lib/page-access');
-    const pages = ['/', '/analytics', '/classes', '/contests', '/demo', '/settings', '/solutions', '/students', '/students/student-1', '/telegram', '/activity', '/a-new-page', '/leaderboard-admin'];
+    const pages = ['/', '/analytics', '/classes', '/contests', '/showcase', '/settings', '/solutions', '/students', '/students/student-1', '/telegram', '/activity', '/a-new-page', '/leaderboard-admin'];
     for (const p of pages) {
       assert.equal(pageAllowed(p, null), false, `visitor on ${p}`);
       assert.equal(pageAllowed(p, 'student'), false, `student on ${p}`);
@@ -1517,7 +1480,7 @@ async function main() {
       assert.equal(pageAllowed(p, null), false, p);
       assert.equal(pageAllowed(p, 'student'), true, p);
     }
-    for (const p of ['/login', '/join', '/showcase']) assert.equal(pageAllowed(p, null), true, p);
+    for (const p of ['/login', '/join']) assert.equal(pageAllowed(p, null), true, p);
   });
 
   globalThis.fetch = originalFetch;

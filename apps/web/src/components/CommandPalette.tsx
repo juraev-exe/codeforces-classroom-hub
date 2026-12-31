@@ -13,7 +13,6 @@ import {
   BarChart3,
   BookOpen,
   Code2,
-  Compass,
   Bot,
   Settings,
   ExternalLink,
@@ -53,7 +52,6 @@ export function CommandPalette() {
     { id: 'contests', title: 'Codeforces Contests Schedule', category: 'Navigation', icon: Calendar, href: '/contests' },
     { id: 'analytics', title: 'Classroom Analytics Overview', category: 'Navigation', icon: BarChart3, href: '/analytics' },
     { id: 'classes', title: 'Classrooms Management', category: 'Navigation', icon: GraduationCap, href: '/classes' },
-    { id: 'showcase', title: 'Product Tour', category: 'Navigation', icon: Compass, href: '/showcase' },
     { id: 'telegram', title: 'Telegram Bot Cockpit', category: 'Navigation', icon: Bot, href: '/telegram' },
     { id: 'settings', title: 'System & Bot Settings', category: 'Navigation', icon: Settings, href: '/settings' },
     {

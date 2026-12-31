@@ -1,6 +1,6 @@
 export type Role = 'teacher' | 'student' | null;
 
-const PUBLIC_PAGES = ['/login', '/join', '/showcase'];
+const PUBLIC_PAGES = ['/login', '/join'];
 const STUDENT_PAGES = ['/leaderboard', '/assignments', '/questions'];
 
 /**
