@@ -820,7 +820,7 @@ export default function StudentDetailPage() {
               }}
               className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
             >
-              <input
+              <input aria-label="Ask the AI coach about this student"
                 type="text"
                 value={coachQuestion}
                 onChange={(e) => setCoachQuestion(e.target.value)}
@@ -915,14 +915,14 @@ export default function StudentDetailPage() {
                   <Tooltip
                     contentStyle={APPLE_TOOLTIP_STYLE}
                     labelStyle={{ color: '#F5F5F7', fontSize: '12px', fontWeight: 600 }}
-                    itemStyle={{ color: '#60a5fa', fontSize: '12px' }}
+                    itemStyle={{ color: '#5eead4', fontSize: '12px' }}
                   />
                   <Line
                     type="monotone"
                     dataKey="rating"
-                    stroke="#3b82f6"
+                    stroke="#2dd4bf"
                     strokeWidth={2.5}
-                    dot={{ fill: '#3b82f6', r: 3.5, strokeWidth: 0 }}
+                    dot={{ fill: '#2dd4bf', r: 3.5, strokeWidth: 0 }}
                     activeDot={{ r: 6, stroke: '#93c5fd', strokeWidth: 2 }}
                   />
                 </LineChart>

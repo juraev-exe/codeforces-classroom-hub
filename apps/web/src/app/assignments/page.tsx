@@ -567,7 +567,7 @@ export default function AssignmentsPage() {
         <form onSubmit={handleCreateAssignment} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-zinc-300">Assignment Title *</label>
-            <input
+            <input aria-label="Assignment title"
               type="text"
               required
               placeholder="e.g. Week 3: Binary Search on Monotonic Predicates"
@@ -579,7 +579,7 @@ export default function AssignmentsPage() {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-zinc-300">Target Classroom *</label>
-            <select
+            <select aria-label="Target classroom"
               required
               value={classInput}
               onChange={(e) => setClassInput(e.target.value)}
@@ -597,7 +597,7 @@ export default function AssignmentsPage() {
             <label className="text-xs font-semibold text-zinc-300">
               Problems * <span className="text-zinc-500 font-normal">(IDs like 706B, 455A or full URLs)</span>
             </label>
-            <textarea
+            <textarea aria-label="Problems"
               required
               rows={3}
               placeholder={`706B\nhttps://codeforces.com/problemset/problem/455/A\n189A`}
@@ -610,7 +610,7 @@ export default function AssignmentsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">Due In (Days)</label>
-              <select
+              <select aria-label="Due in days"
                 value={dueDaysInput}
                 onChange={(e) => setDueDaysInput(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl glass-input text-xs text-white"
@@ -624,7 +624,7 @@ export default function AssignmentsPage() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">Short Description</label>
-              <input
+              <input aria-label="Short description"
                 type="text"
                 placeholder="Optional focus note"
                 value={descInput}

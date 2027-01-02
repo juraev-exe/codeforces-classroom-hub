@@ -422,7 +422,7 @@ export default function StudentsPage() {
       <AppleGlassCard padding="sm" className="flex flex-col md:flex-row md:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-zinc-500" />
-          <input
+          <input aria-label="Search students"
             type="text"
             placeholder="Search student name or @handle..."
             value={search}
@@ -431,7 +431,7 @@ export default function StudentsPage() {
           />
         </div>
 
-        <select
+        <select aria-label="Classroom"
           value={selectedClass}
           onChange={(e) => setSelectedClass(e.target.value)}
           className="glass-input rounded-[12px] px-3.5 py-2 text-xs text-zinc-200 md:w-56"
@@ -679,7 +679,7 @@ export default function StudentsPage() {
               <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Student Full Name
               </label>
-              <input
+              <input aria-label="Student full name"
                 type="text"
                 required
                 placeholder="e.g. Alice Johnson"
@@ -693,7 +693,7 @@ export default function StudentsPage() {
               <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Age (Optional)
               </label>
-              <input
+              <input aria-label="Age"
                 type="number"
                 min="5"
                 max="100"
@@ -709,7 +709,7 @@ export default function StudentsPage() {
             <label className="block text-xs font-medium text-zinc-300 mb-1.5">
               Codeforces Handle
             </label>
-            <input
+            <input aria-label="Codeforces handle"
               type="text"
               required
               placeholder="e.g. tourist, Benq, jiangly"
@@ -727,7 +727,7 @@ export default function StudentsPage() {
               <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Classroom
               </label>
-              <select
+              <select aria-label="Classroom"
                 value={classInput}
                 onChange={(e) => setClassInput(e.target.value)}
                 className="w-full glass-input rounded-[12px] px-3.5 py-2.5 text-zinc-100 text-xs"
@@ -744,7 +744,7 @@ export default function StudentsPage() {
               <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                 Cohort / Group (Optional)
               </label>
-              <input
+              <input aria-label="Cohort or group"
                 type="text"
                 placeholder="e.g. Div. 1 Prep"
                 value={groupInput}

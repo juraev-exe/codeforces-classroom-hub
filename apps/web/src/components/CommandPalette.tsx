@@ -150,7 +150,7 @@ export function CommandPalette() {
         {/* Spotlight Search Input */}
         <div className="flex items-center px-4 py-3 border-b border-white/[0.08] gap-3">
           <Search className="w-4 h-4 text-zinc-400 shrink-0" />
-          <input
+          <input aria-label="Jump to page or action"
             ref={inputRef}
             autoFocus
             type="text"

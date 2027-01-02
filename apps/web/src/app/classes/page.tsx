@@ -212,7 +212,7 @@ export default function ClassesPage() {
             <label className="block text-xs font-medium text-zinc-300 mb-1.5">
               Classroom Name
             </label>
-            <input
+            <input aria-label="Classroom name"
               type="text"
               required
               placeholder="e.g. Competitive Programming Batch 2026"
@@ -226,7 +226,7 @@ export default function ClassesPage() {
             <label className="block text-xs font-medium text-zinc-300 mb-1.5">
               Description
             </label>
-            <textarea
+            <textarea aria-label="Description"
               rows={3}
               placeholder="Optional details, target contest ratings, schedule..."
               value={descInput}

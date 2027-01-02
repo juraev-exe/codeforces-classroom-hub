@@ -12,7 +12,7 @@
 }
 
 body {
-  background-color: #0b0d14;
+  background-color: #0f0f10;
   color: #eef0f5;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui, sans-serif;
   font-kerning: normal;
@@ -97,8 +97,8 @@ body {
 .glass-input:focus {
   outline: none;
   background: #0e111a;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #0f8a82;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
 }
 
 .form-input {
@@ -120,13 +120,13 @@ body {
   gap: 0.5rem;
   border-radius: 0.5rem;
   padding: 0.625rem 1rem;
-  background-color: #2563eb;
+  background-color: #0b6e6a;
   color: #ffffff;
   font-size: 0.75rem;
   font-weight: 500;
 }
 .btn-primary:hover:not(:disabled) {
-  background-color: #3b82f6;
+  background-color: #0f8a82;
 }
 .btn-primary:disabled {
   opacity: 0.5;
@@ -152,7 +152,7 @@ html.light {
 }
 
 html.light body {
-  background-color: #f5f7fa !important;
+  background-color: #f7f4ee !important;
   background-image: none !important;
   color: #111827 !important;
 }
@@ -251,8 +251,8 @@ html.light .glass-input {
   color: #1D1D1F !important;
 }
 html.light .glass-input:focus {
-  border-color: rgba(59, 130, 246, 0.8) !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+  border-color: rgba(45, 212, 191, 0.8) !important;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.15) !important;
 }
 
 html.light .glass-panel-elevated {
@@ -368,11 +368,11 @@ html.light.theme-minimal .glass-input {
 }
 
 .theme-minimal .glass-input:focus {
-  border-color: #3b82f6 !important;
+  border-color: #0f8a82 !important;
   box-shadow: none !important;
 }
 html.light.theme-minimal .glass-input:focus {
-  border-color: #2563eb !important;
+  border-color: #0b6e6a !important;
 }
 
 .theme-minimal .glass-ambient-cyan,

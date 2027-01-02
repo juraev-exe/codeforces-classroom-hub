@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,16 @@ export function AppleModalSheet({
   maxWidth = 'md',
 }: AppleModalSheetProps) {
   const shouldReduceMotion = useReducedMotion();
+  const sheet = useRef<HTMLDivElement>(null);
+
+  // Move the keyboard into the popup, and back to where it was on close.
+  // Depends on `open` alone: running again on each render would pull focus out of a field being typed in.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    if (!sheet.current?.contains(before)) sheet.current?.focus();
+    return () => before?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -43,6 +53,23 @@ export function AppleModalSheet({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      // Tab stays inside the popup
+      if (e.key !== 'Tab' || !sheet.current) return;
+      const items = sheet.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+      );
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (!first) return;
+      if (e.shiftKey && (at === first || at === sheet.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (at === last || !sheet.current.contains(at))) {
+        e.preventDefault();
+        first.focus();
       }
     }
 
@@ -74,6 +101,8 @@ export function AppleModalSheet({
 
           {/* Modal Sheet Surface */}
           <motion.div
+            ref={sheet}
+            tabIndex={-1}
             initial={
               shouldReduceMotion
                 ? { opacity: 0 }
@@ -95,7 +124,7 @@ export function AppleModalSheet({
                 : { type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }
             }
             className={cn(
-              'relative z-10 w-full rounded-[24px] glass-panel-elevated border border-white/[0.12] border-t-white/[0.2] overflow-hidden flex flex-col max-h-[88vh] print:max-h-none print:shadow-none',
+              'relative z-10 w-full outline-none rounded-[24px] glass-panel-elevated border border-white/[0.12] border-t-white/[0.2] overflow-hidden flex flex-col max-h-[88vh] print:max-h-none print:shadow-none',
               MAX_WIDTH_MAP[maxWidth]
             )}
           >

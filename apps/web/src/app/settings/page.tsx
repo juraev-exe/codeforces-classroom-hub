@@ -63,7 +63,7 @@ const BRAND_THEMES: {
 }[] = [
   {
     id: 'blue',
-    name: 'Electric Blue',
+    name: 'Ledger Teal',
     badge: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
     bgGradient: 'from-blue-600 to-indigo-600',
     glowColor: 'shadow-blue-500/25',
@@ -74,12 +74,12 @@ const BRAND_THEMES: {
   {
     id: 'purple',
     name: 'Cyber Purple',
-    badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-    bgGradient: 'from-purple-600 to-pink-600',
-    glowColor: 'shadow-purple-500/25',
-    textColor: 'text-purple-400',
-    borderColor: 'border-purple-500/50',
-    dotColor: 'bg-purple-500',
+    badge: 'bg-violet-500/15 text-violet-400 border-violet-500/30',
+    bgGradient: 'from-violet-600 to-pink-600',
+    glowColor: 'shadow-violet-500/25',
+    textColor: 'text-violet-400',
+    borderColor: 'border-violet-500/50',
+    dotColor: 'bg-violet-500',
   },
   {
     id: 'emerald',
@@ -125,7 +125,7 @@ const BRAND_THEMES: {
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
-  const { theme, setTheme, mode, setMode } = useTheme();
+  const { theme, setTheme, mode, setMode, navPosition, setNavPosition } = useTheme();
   const [settings, setSettings] = useState<AppSettings>({
     teacherName: 'Abubakr Juraev',
     teacherHandle: 'AbubakrJ',
@@ -555,7 +555,7 @@ SUPABASE_SECRET_KEY=
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-white tracking-tight">White-label & Academy Branding</h2>
-                  <p className="text-xs text-zinc-400">Customize the academy name, sidebar monogram badge, and platform accent theme</p>
+                  <p className="text-xs text-zinc-400">Customize the academy name, navigation bar badge, and platform accent theme</p>
                 </div>
               </div>
 
@@ -590,19 +590,19 @@ SUPABASE_SECRET_KEY=
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 <div className="space-y-1.5 sm:col-span-2">
                   <label className="text-xs font-semibold text-zinc-300">Academy / School Name</label>
-                  <input
+                  <input aria-label="Academy or school name"
                     type="text"
                     value={settings.academyName || ''}
                     onChange={(e) => setSettings({ ...settings, academyName: e.target.value })}
                     placeholder="e.g. Codeforces Classroom Hub or Stanford CP Lab"
                     className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/30 transition"
                   />
-                  <p className="text-[10px] text-zinc-500">Appears in sidebar header, page titles, report cards, and client portals.</p>
+                  <p className="text-[10px] text-zinc-500">Appears in the navigation bar, page titles, report cards, and client portals.</p>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300">Logo Monogram (2-4 chars)</label>
-                  <input
+                  <input aria-label="Logo monogram"
                     type="text"
                     maxLength={4}
                     value={settings.academyLogoText || ''}
@@ -610,12 +610,12 @@ SUPABASE_SECRET_KEY=
                     placeholder="CF"
                     className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-zinc-500 text-xs font-mono font-bold uppercase focus:outline-none focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/30 transition text-center"
                   />
-                  <p className="text-[10px] text-zinc-500">Compact mark for the sidebar badge.</p>
+                  <p className="text-[10px] text-zinc-500">Compact mark for the navigation bar badge.</p>
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-3">
                   <label className="text-xs font-semibold text-zinc-300">Cohort Subtitle / Academy Tagline</label>
-                  <input
+                  <input aria-label="Academy tagline"
                     type="text"
                     value={settings.academyTagline || ''}
                     onChange={(e) => setSettings({ ...settings, academyTagline: e.target.value })}
@@ -636,7 +636,7 @@ SUPABASE_SECRET_KEY=
                         key={theme.id}
                         type="button"
                         onClick={() => setSettings({ ...settings, brandTheme: theme.id })}
-                        className={`p-3 rounded-2xl border transition-all text-left flex flex-col justify-between gap-3 relative ${
+                        className={`p-3 rounded-2xl border transition-colors text-left flex flex-col justify-between gap-3 relative ${
                           isSelected
                             ? `${theme.borderColor} bg-white/[0.06] shadow-lg ring-1 ring-white/20`
                             : 'border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]'
@@ -649,7 +649,7 @@ SUPABASE_SECRET_KEY=
                         <div>
                           <span className="text-xs font-bold text-white block">{theme.name}</span>
                           <span className={`text-[10px] ${theme.textColor} uppercase font-mono font-semibold`}>
-                            {theme.id}
+                            {theme.id === 'blue' ? 'teal' : theme.id}
                           </span>
                         </div>
                       </button>
@@ -686,6 +686,34 @@ SUPABASE_SECRET_KEY=
                     <span className="text-xs font-bold block">Realistic Minimal</span>
                     <span className="text-[10px] text-zinc-500 block mt-0.5">Flat colors, high contrast dashboard look.</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Navigation bar position: saved on this device */}
+              <div className="space-y-2 pt-2">
+                <span className="text-xs font-semibold text-zinc-300 block">Navigation Bar</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                  {(
+                    [
+                      ['top', 'Top', 'A bar across the top of the screen.'],
+                      ['bottom', 'Bottom', 'A dock along the bottom, close to your thumbs.'],
+                    ] as const
+                  ).map(([value, title, about]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setNavPosition(value)}
+                      aria-pressed={navPosition === value}
+                      className={`p-3 rounded-xl border text-left transition ${
+                        navPosition === value
+                          ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                          : 'bg-white/[0.02] border-white/10 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="text-xs font-bold block">{title}</span>
+                      <span className="text-[10px] text-zinc-500 block mt-0.5">{about}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -768,7 +796,7 @@ SUPABASE_SECRET_KEY=
                         key={metric.id}
                         type="button"
                         onClick={() => setSettings({ ...settings, leaderboardRankingMetric: metric.id })}
-                        className={`p-4 rounded-2xl border text-left transition-all ${
+                        className={`p-4 rounded-2xl border text-left transition-colors ${
                           isSelected
                             ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10'
                             : 'bg-white/[0.02] border-white/10 hover:bg-white/[0.04]'
@@ -805,7 +833,7 @@ SUPABASE_SECRET_KEY=
 
                 <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] space-y-1.5">
                   <label className="text-xs font-semibold text-white block">Minimum Rating Floor Filter</label>
-                  <input
+                  <input aria-label="Minimum rating"
                     type="number"
                     min={0}
                     max={4000}
@@ -943,7 +971,7 @@ SUPABASE_SECRET_KEY=
               {/* Bot Welcome Message */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-zinc-300">Custom Telegram Welcome Message (/start)</label>
-                <textarea
+                <textarea aria-label="Telegram welcome message"
                   rows={3}
                   value={settings.telegramWelcomeMessage || ''}
                   onChange={(e) => setSettings({ ...settings, telegramWelcomeMessage: e.target.value })}
@@ -1059,7 +1087,7 @@ SUPABASE_SECRET_KEY=
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300">Report Card Issuer Designation</label>
-                  <input
+                  <input aria-label="Report card issuer"
                     type="text"
                     value={settings.reportCardIssuer || ''}
                     onChange={(e) => setSettings({ ...settings, reportCardIssuer: e.target.value })}
@@ -1071,7 +1099,7 @@ SUPABASE_SECRET_KEY=
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300">Accreditation & Seal Text</label>
-                  <input
+                  <input aria-label="Accreditation and seal text"
                     type="text"
                     value={settings.reportCardAccreditation || ''}
                     onChange={(e) => setSettings({ ...settings, reportCardAccreditation: e.target.value })}
@@ -1117,7 +1145,7 @@ SUPABASE_SECRET_KEY=
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300">Teacher Display Name</label>
-                  <input
+                  <input aria-label="Teacher display name"
                     type="text"
                     value={settings.teacherName}
                     onChange={(e) => setSettings({ ...settings, teacherName: e.target.value })}
@@ -1142,7 +1170,7 @@ SUPABASE_SECRET_KEY=
                   </label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-2.5 text-zinc-500 text-xs font-mono select-none">@</span>
-                    <input
+                    <input aria-label="Teacher Codeforces handle"
                       type="text"
                       value={settings.teacherHandle}
                       onChange={(e) => setSettings({ ...settings, teacherHandle: e.target.value })}
@@ -1155,7 +1183,7 @@ SUPABASE_SECRET_KEY=
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300">Professional Title / Role</label>
-                  <input
+                  <input aria-label="Professional title"
                     type="text"
                     value={settings.teacherTitle || ''}
                     onChange={(e) => setSettings({ ...settings, teacherTitle: e.target.value })}
@@ -1179,7 +1207,7 @@ SUPABASE_SECRET_KEY=
                       </a>
                     )}
                   </label>
-                  <input
+                  <input aria-label="ACMP ID"
                     type="text"
                     value={settings.acmpId || ''}
                     onChange={(e) => setSettings({ ...settings, acmpId: e.target.value })}
@@ -1212,7 +1240,7 @@ SUPABASE_SECRET_KEY=
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-300">Telegram Bot Token</label>
                     <div className="relative">
-                      <input
+                      <input aria-label="Telegram bot token"
                         type={showTelegramToken ? 'text' : 'password'}
                         value={settings.telegramBotToken || ''}
                         onChange={(e) => setSettings({ ...settings, telegramBotToken: e.target.value })}
@@ -1221,7 +1249,7 @@ SUPABASE_SECRET_KEY=
                       />
                       <button
                         type="button"
-                        onClick={() => setShowTelegramToken(!showTelegramToken)}
+                        onClick={() => setShowTelegramToken(!showTelegramToken)} aria-label={showTelegramToken ? 'Hide bot token' : 'Show bot token'}
                         className="absolute right-3 top-2.5 text-zinc-500 hover:text-zinc-300 transition"
                       >
                         {showTelegramToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1232,7 +1260,7 @@ SUPABASE_SECRET_KEY=
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-300">Authorized Recipient / Admin Chat IDs</label>
-                    <input
+                    <input aria-label="Admin chat IDs"
                       type="text"
                       value={settings.telegramAdminIds || ''}
                       onChange={(e) => setSettings({ ...settings, telegramAdminIds: e.target.value })}
@@ -1244,7 +1272,7 @@ SUPABASE_SECRET_KEY=
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-300">Codeforces API Key (Optional)</label>
-                    <input
+                    <input aria-label="Codeforces API key"
                       type="text"
                       value={settings.cfApiKey || ''}
                       onChange={(e) => setSettings({ ...settings, cfApiKey: e.target.value })}
@@ -1256,7 +1284,7 @@ SUPABASE_SECRET_KEY=
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-300">Codeforces API Secret (Optional)</label>
                     <div className="relative">
-                      <input
+                      <input aria-label="Codeforces API secret"
                         type={showCfSecret ? 'text' : 'password'}
                         value={settings.cfApiSecret || ''}
                         onChange={(e) => setSettings({ ...settings, cfApiSecret: e.target.value })}
@@ -1265,7 +1293,7 @@ SUPABASE_SECRET_KEY=
                       />
                       <button
                         type="button"
-                        onClick={() => setShowCfSecret(!showCfSecret)}
+                        onClick={() => setShowCfSecret(!showCfSecret)} aria-label={showCfSecret ? 'Hide API secret' : 'Show API secret'}
                         className="absolute right-3 top-2.5 text-zinc-500 hover:text-zinc-300 transition"
                       >
                         {showCfSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

@@ -66,7 +66,7 @@ export function AppleSegmentedControl<T extends string = string>({
                     ? { duration: 0.12 }
                     : { type: 'spring', stiffness: 360, damping: 32, mass: 0.8 }
                 }
-                className="absolute inset-0 -z-10 rounded-lg bg-[#1a1e28] border border-white/[0.12]"
+                className="absolute inset-0 -z-10 rounded-lg liquid-pill border border-white/[0.12]"
               />
             )}
             {option.icon && <span className="shrink-0">{option.icon}</span>}

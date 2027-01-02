@@ -182,7 +182,7 @@ function LeaderboardContent() {
 
           <div className="flex items-center gap-3">
             {isTeacher && (
-            <select
+            <select aria-label="Classroom"
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
               className="glass-input rounded-xl px-3.5 py-2 text-xs text-zinc-200"

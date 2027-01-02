@@ -504,7 +504,7 @@ function AnalyticsContent() {
   return (
     <div className="space-y-7 pb-16 relative">
       {/* Top Header Card */}
-      <AppleGlassCard elevation="elevated" padding="lg">
+      <AppleGlassCard elevation="elevated" padding="lg" className="z-20">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
@@ -531,7 +531,7 @@ function AnalyticsContent() {
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="flex items-center gap-2 bg-[#0b0d14] border border-white/10 rounded-lg px-3 py-1.5">
               <span className="text-xs text-zinc-400 font-medium">Scope</span>
-              <select
+              <select aria-label="Classroom"
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
                 className="bg-transparent text-xs text-zinc-200 focus:outline-none cursor-pointer"
@@ -588,7 +588,7 @@ function AnalyticsContent() {
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.95, y: -4 }}
                       transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-64 glass-panel bg-zinc-950/95 border border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 space-y-0.5 backdrop-blur-xl origin-top-right"
+                      className="absolute right-0 mt-2 w-64 bg-zinc-950/95 border border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 space-y-0.5 backdrop-blur-xl origin-top-right"
                     >
                       <div className="px-3 py-1.5 text-xs font-medium text-zinc-400">
                         Download CSV reports
@@ -923,7 +923,7 @@ function AnalyticsContent() {
                 className="flex items-center gap-2"
               >
                 <div className="relative flex-1">
-                  <input
+                  <input aria-label="Ask the AI coach"
                     type="text"
                     value={aiQuery}
                     onChange={(e) => setAiQuery(e.target.value)}
@@ -1409,7 +1409,7 @@ function AnalyticsContent() {
               {/* Search Bar */}
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
+                <input aria-label="Search submissions"
                   type="text"
                   placeholder="Search problem title, code (e.g. 2268D), student handle, or tag..."
                   value={activitySearch}
@@ -1417,7 +1417,7 @@ function AnalyticsContent() {
                     setActivitySearch(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full bg-black/40 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500 transition-all"
+                  className="w-full bg-black/40 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
                 />
               </div>
 
@@ -1476,7 +1476,7 @@ function AnalyticsContent() {
 
               {/* Student Filter */}
               <div className="flex items-center gap-2">
-                <select
+                <select aria-label="Filter by student"
                   value={activityStudentFilter}
                   onChange={(e) => {
                     setActivityStudentFilter(e.target.value);
@@ -1495,7 +1495,7 @@ function AnalyticsContent() {
 
               {/* Difficulty Filter */}
               <div className="flex items-center gap-2">
-                <select
+                <select aria-label="Filter by difficulty"
                   value={activityDifficultyFilter}
                   onChange={(e) => {
                     setActivityDifficultyFilter(e.target.value);
@@ -1515,7 +1515,7 @@ function AnalyticsContent() {
               {/* Tag Filter */}
               {availableTags.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <select
+                  <select aria-label="Filter by tag"
                     value={activityTagFilter}
                     onChange={(e) => {
                       setActivityTagFilter(e.target.value);
@@ -1536,7 +1536,7 @@ function AnalyticsContent() {
               {/* Sort By */}
               <div className="flex items-center gap-2 ml-auto">
                 <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Sort:</span>
-                <select
+                <select aria-label="Sort submissions"
                   value={activitySortBy}
                   onChange={(e) => setActivitySortBy(e.target.value as any)}
                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:outline-none"
@@ -1860,7 +1860,7 @@ function AnalyticsContent() {
 
               {/* Status Filter */}
               <div className="flex items-center gap-2">
-                <input
+                <input aria-label="Filter topics"
                   type="text"
                   placeholder="Filter topics..."
                   value={topicSearch}
@@ -1868,7 +1868,7 @@ function AnalyticsContent() {
                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none"
                 />
 
-                <select
+                <select aria-label="Filter by topic status"
                   value={topicStatusFilter}
                   onChange={(e) => setTopicStatusFilter(e.target.value as any)}
                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:outline-none"
@@ -2369,7 +2369,7 @@ function AnalyticsContent() {
                 }}
                 className="flex items-center gap-2"
               >
-                <input
+                <input aria-label="Ask the AI coach"
                   type="text"
                   value={aiQuery}
                   onChange={(e) => setAiQuery(e.target.value)}

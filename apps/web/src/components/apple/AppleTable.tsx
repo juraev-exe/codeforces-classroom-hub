@@ -23,7 +23,7 @@ export function AppleTable({
     return (
       <div
         className={cn(
-          'rounded-2xl border border-white/[0.08] bg-[#11141c] p-12 text-center',
+          'rounded-2xl border border-white/[0.08] bg-white/[0.04] p-12 text-center',
           className
         )}
         {...rest}
@@ -36,7 +36,7 @@ export function AppleTable({
   return (
     <div
       className={cn(
-        'overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#0d1018]',
+        'overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/30',
         className
       )}
       {...rest}
@@ -56,7 +56,7 @@ export function AppleTableHeader({
   return (
     <thead
       className={cn(
-        'sticky top-0 z-10 bg-[#11141c] border-b border-white/[0.08] text-xs font-medium text-zinc-400 select-none',
+        'sticky top-0 z-10 bg-white/[0.04] border-b border-white/[0.08] text-xs font-medium text-zinc-400 select-none',
         className
       )}
       {...rest}

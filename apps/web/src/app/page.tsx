@@ -1035,7 +1035,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-500" />
-              <input
+              <input aria-label="Search submissions"
                 type="text"
                 placeholder="Search problem, tag, code, or @handle..."
                 value={problemSearch}
@@ -1067,7 +1067,7 @@ export default function DashboardPage() {
               ]}
             />
 
-            <select
+            <select aria-label="Filter by rating"
               value={ratingFilter}
               onChange={(e) => setRatingFilter(e.target.value)}
               className="glass-input rounded-[11px] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer font-medium tabular-nums"
@@ -1079,7 +1079,7 @@ export default function DashboardPage() {
               <option value="1800+" className="bg-zinc-900">1800+</option>
             </select>
 
-            <select
+            <select aria-label="Filter by student"
               value={selectedStudentFilter}
               onChange={(e) => setSelectedStudentFilter(e.target.value)}
               className="glass-input rounded-[11px] px-3 py-1.5 text-xs text-zinc-200 cursor-pointer font-medium"
@@ -1637,7 +1637,7 @@ export default function DashboardPage() {
             <label className="block text-zinc-300 font-medium mb-1.5 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-zinc-400" /> Full Name
             </label>
-            <input
+            <input aria-label="Full name"
               type="text"
               required
               placeholder="e.g. Gennady Korotkevich"
@@ -1651,7 +1651,7 @@ export default function DashboardPage() {
             <label className="block text-zinc-300 font-medium mb-1.5 flex items-center gap-1.5">
               <Code2 className="w-3.5 h-3.5 text-zinc-400" /> Codeforces Handle
             </label>
-            <input
+            <input aria-label="Codeforces handle"
               type="text"
               required
               placeholder="e.g. tourist"
@@ -1665,7 +1665,7 @@ export default function DashboardPage() {
             <label className="block text-zinc-300 font-medium mb-1.5 flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5 text-zinc-400" /> Classroom
             </label>
-            <select
+            <select aria-label="Classroom"
               value={addClassId}
               onChange={(e) => setAddClassId(e.target.value)}
               className="w-full glass-input rounded-[12px] px-3.5 py-2.5 text-zinc-100 text-xs"

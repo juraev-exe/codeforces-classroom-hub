@@ -4,7 +4,7 @@ export function getRankColor(rank?: string): string {
   if (r.includes('legendary') || r.includes('grandmaster')) return 'text-rose-400 font-bold';
   if (r.includes('candidate')) return 'text-violet-400 font-semibold';
   if (r.includes('master')) return 'text-amber-400 font-semibold';
-  if (r.includes('expert')) return 'text-blue-400 font-semibold';
+  if (r.includes('expert')) return 'text-cf-expert font-semibold';
   if (r.includes('specialist')) return 'text-cyan-400 font-medium';
   if (r.includes('pupil')) return 'text-emerald-400 font-medium';
   if (r.includes('newbie')) return 'text-zinc-400 font-medium';
